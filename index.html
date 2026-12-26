@@ -698,6 +698,67 @@ function soldCount(uid){
   return sales[uid]??=db.collection("accounts").where("uid","==",uid).where("sold","==",true).get().then(q=>q.size);
 }
 
+const live=a=>!!(a&&a.offer&&!a.sold&&a.offer.end>Date.now());
+const final=a=>live(a)?Math.round(a.price*(100-a.offer.pct)/100):+a.price;
+const until=ms=>new Date(ms).toLocaleString(document.documentElement.lang==="en"?"en-GB":"ar-EG",{dateStyle:"medium",timeStyle:"short"});
+const ends=[];
+setInterval(()=>{if(ends.some(t=>t<=Date.now())){ends.length=0;show()}},30000);
+
+function offerForm(parent,run){
+  const f=add("div",parent);f.hidden=true;
+  const field=hint=>{const i=add("input",f);i.type="number";i.min=1;i.placeholder=i._ph=hint;return i};
+  const pct=field("نسبة الخصم % (من 1 لـ 90)"),time=field("المدة");
+  const unit=add("select",f);
+  unit.style.cssText="width:100%;padding:12px;margin-bottom:12px;border-radius:14px;background:var(--card);color:var(--ink);border:1px solid var(--line);font:inherit";
+  add("option",unit,"ساعات").value=3600000;
+  add("option",unit,"أيام").value=86400000;
+  const start=add("button",f,"✅ ابدأ العرض"),stopBtn=add("button",f,"❌ الغي العرض");
+  const note=add("p",f);
+  const send=async offer=>{
+    start.disabled=stopBtn.disabled=true;
+    try{await run(offer);note.textContent=offer?"العرض بدأ.":"العرض اتلغى."}
+    catch(e){note.textContent="منجحش ("+e.code+")"}
+    start.disabled=stopBtn.disabled=false;
+  };
+  start.onclick=()=>{
+    const p=+pct.value,t=+time.value;
+    if(!(p>=1&&p<=90&&t>0)){note.textContent="اكتب خصم من 1 لـ 90 ومدة صح.";return}
+    if(confirm("تبدأ خصم "+p+"%؟"))send({pct:p,end:Date.now()+t*+unit.value});
+  };
+  stopBtn.onclick=()=>{if(confirm("تلغي العرض؟"))send(firebase.firestore.FieldValue.delete())};
+  return f;
+}
+
+const adminBox=add("div",$("buy"));
+adminBox.hidden=true;row.before(adminBox);
+const allBtn=add("button",adminBox,"🔥 عرض على كل الحسابات");
+const allForm=offerForm(adminBox,async offer=>{
+  const q=await db.collection("accounts").where("sold","==",false).get();
+  for(let i=0;i<q.docs.length;i+=400){
+    const batch=db.batch();
+    q.docs.slice(i,i+400).forEach(d=>batch.update(d.ref,{offer}));
+    await batch.commit();
+  }
+});
+allBtn.onclick=()=>{allForm.hidden=!allForm.hidden};
+
+function deal(card,a){
+  if(live(a)){
+    const price=[...card.querySelectorAll("h2")].find(h=>/ج\.م|EGP/.test(h.textContent));
+    price.textContent=final(a)+T(" ج.م"," EGP")+" ";
+    add("s",price,String(a.price)).style.cssText="color:var(--mute);font-size:.7em";
+    const info=add("p",card,"🔥 "+T("خصم ","Discount ")+a.offer.pct+"% · "+T("العرض هيخلص ","Ends ")+until(a.offer.end));
+    info.style.color="var(--gold)";
+    price.after(info);
+    ends.push(a.offer.end);
+  }
+  if(admin&&!a.sold){
+    const b=add("button",card,"🔥 عرض حصري");
+    const f=offerForm(card,offer=>db.collection("accounts").doc(a.id).update({offer}));
+    b.onclick=()=>{f.hidden=!f.hidden};
+  }
+}
+
 async function extras(card,code){
   const share=add("button",card,T("🔗 مشاركة","🔗 Share"));
   share.style.marginTop="10px";
@@ -718,6 +779,7 @@ async function extras(card,code){
     }
   }
   paint();
+  deal(card,a);
   if(u&&!sold&&(admin||u.uid===a.uid)){
     const b=add("button",card);
     const label=()=>b.textContent=a.reserved?T("🔓 فك الحجز","🔓 Unreserve"):T("🔒 احجز الحساب","🔒 Reserve");
@@ -741,11 +803,11 @@ async function extras(card,code){
 }
 
 show=function(){
-  base();labels();
+  base();labels();adminBox.hidden=!admin;
   const items=[...$("list").querySelectorAll("article")].map((card,i)=>{
     const text=card.textContent;
     return {card,i,code:text.match(/#(\d{5})/)[1],
-      price:+(text.match(/([\d.]+) (?:ج\.م|EGP)/)||[0,0])[1],
+      price:(a=>a?final(a):+(text.match(/([\d.]+) (?:ج\.م|EGP)/)||[0,0])[1])(accounts.find(a=>text.includes("#"+a.code))),
       level:+(text.match(/(?:المستوى|Level) (\d+)/)||[0,0])[1]};
   });
   const by={new:(a,b)=>a.i-b.i,cheap:(a,b)=>a.price-b.price,dear:(a,b)=>b.price-a.price};
