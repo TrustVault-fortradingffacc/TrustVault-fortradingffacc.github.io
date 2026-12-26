@@ -337,5 +337,60 @@ panel.addEventListener("click",e=>{
 },true);
 })();
 </script>
+<script>
+(()=>{
+const DOMAIN="@users.trustvault.invalid";
+const make=(tag,text,parent,type)=>{const e=document.createElement(tag);e.textContent=text;if(type)e.type=type;parent.append(e);return e};
+const input=(ph,type,parent)=>{const i=make("input","",parent,type);i.placeholder=ph;i.autocapitalize="off";return i};
+const has=(u,id)=>u.providerData.some(p=>p.providerId===id);
+const login=document.createElement("div");
+$("google").before(login);
+const name=input("اسم المستخدم","text",login),pass=input("الباسورد","password",login);
+const enter=make("button","دخول",login,"button");enter.className="big";
+make("p","أول مرة؟ سجّل بجوجل، وبعدها اعمل يوزر وباسورد.",login);
+enter.onclick=async()=>{
+  try{await auth.signInWithEmailAndPassword(name.value.trim().toLowerCase()+DOMAIN,pass.value);pass.value="";$("msg").textContent=""}
+  catch(e){$("msg").textContent="اليوزر أو الباسورد غلط."}
+};
+const box=document.createElement("div");box.className="box";
+$("hello").after(box);
+function draw(u){
+  box.textContent="";
+  const linked=has(u,"password");
+  make("p",linked?"يوزرك: "+u.providerData.find(p=>p.providerId==="password").email.replace(DOMAIN,""):"اعمل يوزر وباسورد للدخول بعد كده",box);
+  const user=linked?null:input("يوزر (إنجليزي وأرقام و _ من 3 لـ 20)","text",box);
+  const pw=input(linked?"باسورد جديد":"باسورد (8 حروف على الأقل)","password",box);
+  const save=make("button",linked?"تغيير الباسورد":"حفظ",box,"button");
+  save.onclick=async()=>{
+    const n=user?user.value.trim().toLowerCase():"";
+    if(user&&!/^[a-z0-9_]{3,20}$/.test(n)){$("msg").textContent="اليوزر لازم إنجليزي أو أرقام أو _ من 3 لـ 20.";return}
+    if(pw.value.length<8){$("msg").textContent="الباسورد 8 حروف على الأقل.";return}
+    save.disabled=true;
+    try{
+      if(linked)await u.updatePassword(pw.value);
+      else await u.linkWithCredential(firebase.auth.EmailAuthProvider.credential(n+DOMAIN,pw.value));
+      await u.getIdToken(true);
+      draw(auth.currentUser);
+      $("msg").textContent="تم الحفظ.";
+    }catch(e){
+      $("msg").textContent=e.code==="auth/email-already-in-use"?"اليوزر ده متاخد، اختار غيره.":e.code==="auth/requires-recent-login"?"اخرج وادخل بجوجل تاني وبعدين جرّب.":"الحفظ منجحش ("+e.code+")";
+      save.disabled=false;
+    }
+  };
+}
+auth.onAuthStateChanged(u=>{
+  box.textContent="";
+  if(!u||!has(u,"google.com"))return;
+  draw(u);
+  if(!u.emailVerified){
+    go("home");
+    if(stop)stop();
+    stop=db.collection("accounts").orderBy("at","desc").limit(30).onSnapshot(
+      q=>{accounts=q.docs.map(d=>({...d.data(),id:d.id}));show()},
+      err=>$("msg").textContent="تحميل الحسابات منجحش. ("+err.code+")");
+  }
+});
+})();
+</script>
 </body>
 </html>
