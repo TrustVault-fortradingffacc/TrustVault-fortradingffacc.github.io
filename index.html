@@ -556,5 +556,84 @@ auth.onAuthStateChanged(async u=>{
 });
 })();
   </script>
+  <script>
+(()=>{
+let admin=false;
+const base=show;
+const add=(tag,parent,text)=>{
+  const e=document.createElement(tag);e.textContent=text||"";
+  if(tag==="button")e.type="button";
+  parent.append(e);return e;
+};
+async function edit(card,open){
+  open.disabled=true;
+  try{
+    const code=card.textContent.match(/#(\d{5})/)[1];
+    const q=await db.collection("accounts").where("code","==",code).get();
+    const found=q.docs.filter(d=>card.textContent.includes("ID: "+d.data().gid));
+    if(found.length!==1)throw {code:"duplicate"};
+    const ref=found[0].ref,a=found[0].data();
+    let imgs=[...(a.imgs||[])];
+    const form=add("div",card);
+    const field=(label,value,type)=>{
+      add("p",form,label);
+      const i=add("input",form);i.type=type;i.value=value;return i;
+    };
+    const price=field("السعر",a.price,"number");
+    const level=field("المستوى",a.level,"number");
+    const gid=field("ID الحساب",a.gid,"text");
+    add("p",form,"الملاحظات");
+    const notes=add("textarea",form);notes.value=a.notes||"";
+    const pics=add("div",form);
+    const draw=()=>{
+      pics.textContent="";
+      imgs.forEach((src,i)=>{
+        const img=add("img",pics);img.src=src;img.style.width="100%";
+        add("button",pics,"حذف الصورة").onclick=()=>{imgs.splice(i,1);draw()};
+      });
+    };
+    draw();
+    add("p",form,"إضافة صور (الحد 3)");
+    const file=add("input",form);file.type="file";file.accept="image/*";file.multiple=true;
+    file.onchange=async()=>{
+      try{for(const f of file.files){if(imgs.length>=3)break;imgs.push(await shrink(f))}draw()}
+      catch(e){msg.textContent="صورة غير مدعومة"}
+      file.value="";
+    };
+    const save=add("button",form,"💾 حفظ التعديل");
+    const del=add("button",form,"🗑️ امسح الإعلان");
+    const msg=add("p",form);
+    save.onclick=async()=>{
+      if(!(+price.value>0)||!(+level.value>0)||!imgs.length){msg.textContent="لازم سعر ومستوى وصورة على الأقل";return}
+      save.disabled=true;
+      try{
+        await ref.update({price:+price.value,level:+level.value,gid:gid.value.trim(),notes:notes.value.slice(0,500),imgs,editedAt:firebase.firestore.FieldValue.serverTimestamp()});
+        msg.textContent="تم الحفظ.";
+      }catch(e){msg.textContent="الحفظ منجحش ("+e.code+")"}
+      save.disabled=false;
+    };
+    del.onclick=async()=>{
+      if(!confirm("تمسح الإعلان؟"))return;
+      try{await ref.delete();card.remove()}
+      catch(e){msg.textContent="المسح منجحش ("+e.code+")"}
+    };
+  }catch(e){$("msg").textContent="فتح التعديل منجحش ("+e.code+")";open.disabled=false}
+}
+show=function(){
+  base();
+  if(!admin)return;
+  $("list").querySelectorAll("article").forEach(card=>{
+    const b=add("button",card,"✏️ تعديل");
+    b.onclick=()=>edit(card,b);
+  });
+};
+auth.onAuthStateChanged(async u=>{
+  admin=false;
+  if(!u)return;
+  try{admin=(await db.collection("admins").doc(u.uid).get()).exists}catch(e){}
+  show();
+});
+})();
+      </script>
 </body>
 </html>
