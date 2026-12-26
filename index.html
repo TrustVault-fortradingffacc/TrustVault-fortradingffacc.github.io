@@ -949,15 +949,14 @@ function pack(label,price,needId,img){
 }
 [[110,65],[230,130],[340,195],[580,310],[920,490],[1188,580],[2000,970],[2400,1300],[3000,1400]]
   .forEach(([q,p])=>pack(q+" 💎",p,true));
+const monthly="1798325867331.jpg",weekly="weekly(1).png";
 add("h2","العضويات بالأكونت");
-pack("عضوية شهرية",500,false,"monthly.png");
-pack("عضوية أسبوعية",110,false,"weekly.png");
+pack("عضوية شهرية",500,false,monthly);
+pack("عضوية أسبوعية",110,false,weekly);
 add("h2","العضويات عن طريق الـ ID");
-pack("عضوية شهرية",610,true,"monthly.png");
-pack("عضوية أسبوعية",150,true,"weekly.png");
+pack("عضوية شهرية",610,true,monthly);
+pack("عضوية أسبوعية",150,true,weekly);
 })();
 </script>
-</body>
-</html>
 </body>
 </html>
