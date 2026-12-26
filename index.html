@@ -929,5 +929,35 @@ home.onclick=()=>{
 nav.prepend(home);
 })();
 </script>
+  <script>
+(()=>{
+const f=$("gemId").form;
+f.onsubmit=e=>e.preventDefault();
+f.innerHTML='<h2>💎 الجواهر بالـ ID</h2><input id="gemId" inputmode="numeric" placeholder="ID اللاعب">';
+const add=(tag,text)=>{const e=document.createElement(tag);e.textContent=text;f.append(e);return e};
+function pack(label,price,needId,img){
+  const b=add("button","");b.type="button";
+  b.style.cssText="display:flex;justify-content:space-between;align-items:center;gap:10px";
+  if(img){const i=document.createElement("img");i.src=img;i.alt="";i.style.cssText="width:48px;height:48px;object-fit:contain";i.onerror=()=>i.remove();b.append(i)}
+  for(const t of [label,price+" ج.م"]){const s=document.createElement("span");s.textContent=t;b.append(s)}
+  b.onclick=()=>{
+    const id=$("gemId").value.trim();
+    if(needId&&!/^\d+$/.test(id)){$("msg").textContent="اكتب ID اللاعب الأول.";$("gemId").focus();return}
+    $("msg").textContent="";
+    window.open(wa("عايز "+label+" بسعر "+price+" ج.م"+(needId?"\nID: "+id:"\n(بالأكونت)")),"_blank");
+  };
+}
+[[110,65],[230,130],[340,195],[580,310],[920,490],[1188,580],[2000,970],[2400,1300],[3000,1400]]
+  .forEach(([q,p])=>pack(q+" 💎",p,true));
+add("h2","العضويات بالأكونت");
+pack("عضوية شهرية",500,false,"monthly.png");
+pack("عضوية أسبوعية",110,false,"weekly.png");
+add("h2","العضويات عن طريق الـ ID");
+pack("عضوية شهرية",610,true,"monthly.png");
+pack("عضوية أسبوعية",150,true,"weekly.png");
+})();
+</script>
+</body>
+</html>
 </body>
 </html>
