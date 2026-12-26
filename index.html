@@ -69,7 +69,7 @@ article a{display:block;text-align:center;border-radius:12px;padding:10px;text-d
 <label for="ph">صور الحساب</label>
 <input id="ph" type="file" accept="image/*" multiple required>
 <p>لحد 3 صور. متكتبش ولا تصوّر الإيميل أو الباسورد.</p>
-<input id="lv" type="number" min="1" required placeholder="لفل الحساب">
+<input id="lv" type="number" min="30" max="100" required placeholder="لفل الحساب (من 30 لـ 100)">
 <textarea id="nt" rows="3" placeholder="ملاحظات (اختياري)"></textarea>
 <input id="pr" type="number" min="1" required placeholder="سعر البيع بالجنيه">
 <p>الإعلان هيظهر لكل المشترين المسجلين.</p>
@@ -170,7 +170,7 @@ const EN={
 "لحد 3 صور. متكتبش ولا تصوّر الإيميل أو الباسورد.":"Up to 3 photos. Don't include your email or password.",
 "الإعلان هيظهر لكل المشترين المسجلين.":"All signed-in buyers will see your listing.","انشر الحساب للبيع":"List for sale",
 "ابعت كود إعلانك على واتساب":"Send your listing code on WhatsApp","اسأل على واتساب":"Ask on WhatsApp","امسح إعلاني":"Delete my listing","اتباع":"Sold","مفيش حسابات معروضة.":"No accounts listed.","جاري النشر...":"Publishing...","تمسح الإعلان؟":"Delete this listing?",
-"ID الحساب":"Account ID","لفل الحساب":"Account level","ملاحظات (اختياري)":"Notes (optional)","سعر البيع بالجنيه":"Price in EGP","🔍 ابحث بكود الحساب":"🔍 Search by account code"};
+"ID الحساب":"Account ID","لفل الحساب (من 30 لـ 100)":"Account level (30 to 100)","ملاحظات (اختياري)":"Notes (optional)","سعر البيع بالجنيه":"Price in EGP","🔍 ابحث بكود الحساب":"🔍 Search by account code"};
 const RULES=[[/^حساب #/,"Account #"],[/^المستوى /,"Level "],[/ ج\.م$/," EGP"],[/^أهلاً /,"Hello "],[/^إعلانك اتنشر بالكود #/,"Listed with code #"],[/^النشر منجحش\./,"Publishing failed."],[/^المسح منجحش\./,"Delete failed."],[/^تحميل الحسابات منجحش\./,"Loading failed."],[/^الدخول منجحش، افتح الموقع من Chrome\./,"Sign-in failed, open the site in Chrome."]];
 let lang="ar";try{lang=localStorage.getItem("lang")||"ar"}catch(e){}
 const L=(a,e)=>lang==="en"?e:a;
@@ -646,18 +646,42 @@ const add=(tag,parent,text)=>{
   parent.append(e);return e;
 };
 
+const row=document.createElement("div");
+row.style.cssText="display:flex;gap:8px;margin-bottom:12px";
+$("q").before(row);
+const toggle=add("button",row);
+toggle.setAttribute("aria-label","filter");
+toggle.innerHTML='<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M3 5h18l-7 8v6l-4-2v-4z"/></svg>';
+toggle.style.cssText="width:56px;flex:none;margin:0;padding:0;display:flex;align-items:center;justify-content:center";
+row.append($("q"));
+$("q").style.cssText="flex:1;min-width:0;margin:0";
+
 const bar=document.createElement("div");
+bar.hidden=true;
 $("list").before(bar);
-const num=()=>{const i=add("input",bar);i.type="number";i.min=0;return i};
-const min=num(),max=num(),lvl=num();
-const sort=add("select",bar);
-sort.style.cssText="width:100%;padding:14px;margin-bottom:12px;border-radius:14px;background:var(--card);color:var(--ink);border:1px solid var(--line);font:inherit";
-for(const v of ["new","cheap","dear","level"])add("option",sort).value=v;
+const chips=add("div",bar);
+chips.style.cssText="display:flex;gap:8px;overflow-x:auto";
+const chip=()=>{const b=add("button",chips);b.style.cssText="width:auto;flex:none;padding:8px 14px;font-size:.9rem";return b};
+const dear=chip(),cheap=chip(),range=chip();
+const levels=add("div",bar);
+levels.style.cssText="display:flex;gap:8px";levels.hidden=true;
+const num=()=>{const i=add("input",levels);i.type="number";i.min=30;i.max=100;i.style.minWidth="0";return i};
+const from=num(),to=num();
+let order="new";
 function labels(){
-  [[min,"أقل سعر","Min price"],[max,"أعلى سعر","Max price"],[lvl,"أقل مستوى","Min level"]].forEach(([i,a,e])=>i.placeholder=i._ph=T(a,e));
-  [["الأحدث","Newest"],["الأرخص","Cheapest"],["الأغلى","Most expensive"],["أعلى مستوى","Highest level"]].forEach(([a,e],i)=>sort.options[i].textContent=T(a,e));
+  dear.textContent=T("من الأغلى للأرخص","Price: high to low");
+  cheap.textContent=T("من الأرخص للأغلى","Price: low to high");
+  range.textContent=T("رينج اللفل","Level range");
+  from.placeholder=from._ph=T("من لفل","From level");
+  to.placeholder=to._ph=T("لـ لفل","To level");
+  [[dear,order==="dear"],[cheap,order==="cheap"],[range,!levels.hidden]].forEach(([b,on])=>{b.style.background=on?"var(--gold)":"";b.style.color=on?"#000":""});
 }
-bar.oninput=()=>show();
+toggle.onclick=()=>{bar.hidden=!bar.hidden};
+const pick=v=>{order=order===v?"new":v;show()};
+dear.onclick=()=>pick("dear");
+cheap.onclick=()=>pick("cheap");
+range.onclick=()=>{levels.hidden=!levels.hidden;if(levels.hidden)from.value=to.value="";show()};
+levels.oninput=()=>show();
 
 async function getDoc(code){
   const a=accounts.find(x=>String(x.code)===code);
@@ -724,9 +748,9 @@ show=function(){
       price:+(text.match(/([\d.]+) (?:ج\.م|EGP)/)||[0,0])[1],
       level:+(text.match(/(?:المستوى|Level) (\d+)/)||[0,0])[1]};
   });
-  const by={new:(a,b)=>a.i-b.i,cheap:(a,b)=>a.price-b.price,dear:(a,b)=>b.price-a.price,level:(a,b)=>b.level-a.level};
-  items.sort(by[sort.value]).forEach(x=>{
-    x.card.hidden=(min.value&&x.price<+min.value)||(max.value&&x.price>+max.value)||(lvl.value&&x.level<+lvl.value);
+  const by={new:(a,b)=>a.i-b.i,cheap:(a,b)=>a.price-b.price,dear:(a,b)=>b.price-a.price};
+  items.sort(by[order]).forEach(x=>{
+    x.card.hidden=!!((from.value&&x.level<+from.value)||(to.value&&x.level>+to.value));
     $("list").append(x.card);
     extras(x.card,x.code).catch(e=>console.log(e));
   });
