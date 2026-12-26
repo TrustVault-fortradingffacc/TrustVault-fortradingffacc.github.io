@@ -829,5 +829,35 @@ auth.onAuthStateChanged(async u=>{
 });
 })();
       </script>
+  <script>
+(()=>{
+const row=$("q").parentElement, toggle=row.firstElementChild;
+const bar=$("list").previousElementSibling;
+const chips=bar.children[0].children, levels=bar.children[1];
+const clear=document.createElement("button");
+clear.type="button";
+clear.style.cssText="width:auto;flex:none;margin:0;padding:0 12px;font-size:.85rem;color:var(--gold)";
+row.prepend(clear);
+
+const on=b=>!!b.style.background;
+function sync(){
+  const active=!!$("q").value || [...chips].some(on);
+  clear.textContent=document.documentElement.lang==="en"?"✕ Clear filter":"✕ إزالة الفلتر";
+  clear.style.display=active?"":"none";
+  toggle.style.display=active?"none":"flex";
+}
+const base=show;
+show=function(){base();sync()};
+
+clear.onclick=()=>{
+  $("q").value="";
+  if(!levels.hidden)chips[2].click();
+  [chips[0],chips[1]].forEach(b=>{if(on(b))b.click()});
+  bar.hidden=true;
+  show();
+};
+show();
+})();
+  </script>
 </body>
 </html>
