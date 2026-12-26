@@ -196,6 +196,9 @@ $("shade").onclick=close;
 function settings(){
   open();const u=auth.currentUser;
   if(u)el("button","👤 "+L("حسابي","My account"),mine);
+  if(u&&u.providerData.some(p=>p.providerId==="google.com"))el("button","🔑 "+L("تعديل ال username or password","Edit username or password"),()=>{
+    open();el("button","← "+L("رجوع","Back"),settings);accountForm(el("div",""),L);
+  });
   link("🛠️ "+L("إبلاغ عن مشكلة","Report a problem"),"عندي مشكلة: ");
   link("💡 "+L("اقتراحات للتحسين","Suggestions"),"عندي اقتراح: ");
   el("h3",L("اللغة","Language"));
@@ -352,36 +355,48 @@ enter.onclick=async()=>{
   try{await auth.signInWithEmailAndPassword(name.value.trim().toLowerCase()+DOMAIN,pass.value);pass.value="";$("msg").textContent=""}
   catch(e){$("msg").textContent="اليوزر أو الباسورد غلط."}
 };
-const box=document.createElement("div");box.className="box";
-$("hello").after(box);
-function draw(u){
+window.accountForm=function draw(box,L,done){
   box.textContent="";
-  const linked=has(u,"password");
-  make("p",linked?"يوزرك: "+u.providerData.find(p=>p.providerId==="password").email.replace(DOMAIN,""):"اعمل يوزر وباسورد للدخول بعد كده",box);
-  const user=linked?null:input("يوزر (إنجليزي وأرقام و _ من 3 لـ 20)","text",box);
-  const pw=input(linked?"باسورد جديد":"باسورد (8 حروف على الأقل)","password",box);
-  const save=make("button",linked?"تغيير الباسورد":"حفظ",box,"button");
+  const u=auth.currentUser,old=u.providerData.find(p=>p.providerId==="password");
+  const current=old?old.email.replace(DOMAIN,""):"";
+  make("p",old?L("يوزرك: ","Your username: ")+current:L("اعمل يوزر وباسورد للدخول بعد كده","Create a username and password"),box);
+  const cur=old?input(L("الباسورد الحالي","Current password"),"password",box):null;
+  const user=input(old?L("يوزر جديد (اختياري)","New username (optional)"):L("يوزر (إنجليزي وأرقام و _ من 3 لـ 20)","Username (3-20: a-z, 0-9, _)"),"text",box);
+  const pw=input(old?L("باسورد جديد (اختياري)","New password (optional)"):L("باسورد (8 حروف على الأقل)","Password (8+ characters)"),"password",box);
+  const save=make("button",L("حفظ","Save"),box,"button");
+  const msg=make("p",done||"",box);
+  const cred=(n,p)=>firebase.auth.EmailAuthProvider.credential(n+DOMAIN,p);
   save.onclick=async()=>{
-    const n=user?user.value.trim().toLowerCase():"";
-    if(user&&!/^[a-z0-9_]{3,20}$/.test(n)){$("msg").textContent="اليوزر لازم إنجليزي أو أرقام أو _ من 3 لـ 20.";return}
-    if(pw.value.length<8){$("msg").textContent="الباسورد 8 حروف على الأقل.";return}
+    const n=user.value.trim().toLowerCase(),p=pw.value,rename=n&&n!==current;
+    const fail=t=>{msg.textContent=t;save.disabled=false};
+    if(old&&!cur.value)return fail(L("اكتب الباسورد الحالي.","Enter your current password."));
+    if(old&&!rename&&!p)return fail(L("اكتب يوزر أو باسورد جديد.","Enter a new username or password."));
+    if((!old||rename)&&!/^[a-z0-9_]{3,20}$/.test(n))return fail(L("اليوزر لازم إنجليزي أو أرقام أو _ من 3 لـ 20.","Username: 3-20 of a-z, 0-9, _."));
+    if((!old||p)&&p.length<8)return fail(L("الباسورد 8 حروف على الأقل.","Password needs 8+ characters."));
     save.disabled=true;
     try{
-      if(linked)await u.updatePassword(pw.value);
-      else await u.linkWithCredential(firebase.auth.EmailAuthProvider.credential(n+DOMAIN,pw.value));
+      if(!old)await u.linkWithCredential(cred(n,p));
+      else{
+        await u.reauthenticateWithCredential(cred(current,cur.value));
+        if(!rename)await u.updatePassword(p);
+        else{
+          await u.unlink("password");
+          try{await u.linkWithCredential(cred(n,p||cur.value))}
+          catch(e){await u.linkWithCredential(cred(current,cur.value));throw e}
+        }
+      }
       await u.getIdToken(true);
-      draw(auth.currentUser);
-      $("msg").textContent="تم الحفظ.";
+      draw(box,L,L("تم الحفظ.","Saved."));
     }catch(e){
-      $("msg").textContent=e.code==="auth/email-already-in-use"?"اليوزر ده متاخد، اختار غيره.":e.code==="auth/requires-recent-login"?"اخرج وادخل بجوجل تاني وبعدين جرّب.":"الحفظ منجحش ("+e.code+")";
-      save.disabled=false;
+      fail(e.code==="auth/email-already-in-use"?L("اليوزر ده متاخد، اختار غيره.","That username is taken."):
+        e.code==="auth/wrong-password"||e.code==="auth/invalid-credential"?L("الباسورد الحالي غلط.","Current password is wrong."):
+        e.code==="auth/requires-recent-login"?L("اخرج وادخل بجوجل تاني وبعدين جرّب.","Sign in with Google again, then retry."):
+        L("الحفظ منجحش (","Save failed (")+e.code+")");
     }
   };
-}
+};
 auth.onAuthStateChanged(u=>{
-  box.textContent="";
   if(!u||!has(u,"google.com"))return;
-  draw(u);
   if(!u.emailVerified){
     go("home");
     if(stop)stop();
