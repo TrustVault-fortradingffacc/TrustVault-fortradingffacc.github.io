@@ -257,5 +257,85 @@ $("bInfo").onclick=()=>{
 translate();
 })();
 </script>
+<script>
+(()=>{
+const css=document.createElement("style");
+css.textContent="#panel{width:66.67%}#panel .empty{text-align:center;margin-top:30px}#panel button.go{background:none;border:0;border-radius:0;width:auto;display:block;margin:40px auto 0;padding:0;color:#888;text-decoration:underline;font-weight:400}#panel img{width:100%;border-radius:8px;margin-bottom:6px}#panel input,#panel textarea{margin-bottom:8px;padding:10px}";
+document.head.append(css);
+const panel=$("panel");
+let en=false;
+const L=(a,e)=>en?e:a;
+function add(tag,text,parent=panel){const e=document.createElement(tag);e.textContent=text||"";parent.append(e);return e}
+function btn(text,fn,parent){const b=add("button",text,parent);b.type="button";b.onclick=fn;return b}
+function head(back){panel.textContent="";btn("✕",()=>panel.hidden=$("shade").hidden=true);btn("← "+L("رجوع","Back"),back)}
+const pic=(src,parent)=>{if(String(src).startsWith("data:image/jpeg;base64,"))add("img","",parent).src=src};
+const when=t=>t?t.toDate().toLocaleString(en?"en-GB":"ar-EG",{dateStyle:"medium",timeStyle:"short"}):"";
+const stamp=a=>a.editedAt?L("تم تعديله بتاريخ ","Edited on ")+when(a.editedAt):L("تاريخ العرض: ","Listed on ")+when(a.at);
+function menu(){
+  head(()=>$("bSet").click());
+  btn(L("الحسابات التي تم شرائها","Bought accounts"),()=>view("bought"));
+  btn(L("الحسابات التي تم بيعها","Sold accounts"),()=>view("sold"));
+  btn(L("الحسابات المعروضة للبيع حالياً","Currently for sale"),()=>view("sale"));
+}
+async function view(type){
+  head(menu);
+  const wait=add("p",L("جاري التحميل...","Loading..."));
+  try{
+    const q=await db.collection("accounts").where(type==="bought"?"buyer":"uid","==",auth.currentUser.uid).get();
+    if(!wait.isConnected)return;
+    wait.remove();
+    const rows=q.docs.map(d=>({...d.data(),id:d.id})).filter(a=>type==="sale"?!a.sold:a.sold);
+    if(!rows.length){
+      const none={bought:["لسه مفيش حسابات تم شرائها","No bought accounts yet"],sold:["لسه مفيش حسابات اتباعت","No sold accounts yet"],sale:["لسه مفيش حسابات معروضة","Nothing listed yet"]}[type];
+      add("p",L(...none)).className="empty";
+      const buy=type==="bought";
+      btn(buy?L("اشتري دلوقتي !","Buy now!"):L("اعرض حسابك للبيع !","List your account!"),()=>{panel.hidden=$("shade").hidden=true;go(buy?"buy":"sell")}).className="go";
+      return;
+    }
+    rows.forEach(a=>{
+      const d=add("details"),s=add("summary","#"+a.code,d);
+      pic((a.imgs||[])[0],s);
+      add("p","ID: "+a.gid,s);
+      add("p",a.price+L(" ج.م"," EGP"),s);
+      add("p",stamp(a),s);
+      add("p",L("المستوى ","Level ")+a.level,d);
+      if(type==="sale") editor(a,d);
+      else{add("p",a.notes,d);(a.imgs||[]).slice(1).forEach(i=>pic(i,d))}
+    });
+  }catch(e){wait.textContent=L("التحميل منجحش.","Loading failed.")}
+}
+function editor(a,d){
+  let imgs=[...(a.imgs||[])];
+  const box=add("div","",d);
+  const draw=()=>{box.textContent="";imgs.forEach((src,i)=>{pic(src,box);btn(L("حذف الصورة","Remove photo"),()=>{imgs.splice(i,1);draw()},box)})};
+  draw();
+  add("p",L("إضافة صور (الحد 3)","Add photos (max 3)"),d);
+  const file=add("input","",d);file.type="file";file.accept="image/*";file.multiple=true;
+  file.onchange=async()=>{
+    try{for(const f of file.files){if(imgs.length>=3)break;imgs.push(await shrink(f))}draw()}
+    catch(e){msg.textContent=L("صورة غير مدعومة","Unsupported image")}
+    file.value="";
+  };
+  add("p",L("السعر","Price"),d);
+  const price=add("input","",d);price.type="number";price.min=1;price.value=a.price;
+  add("p",L("الملاحظات","Notes"),d);
+  const notes=add("textarea","",d);notes.value=a.notes||"";
+  const save=btn(L("حفظ التعديل","Save changes"),async()=>{
+    if(!(+price.value>0)||!imgs.length){msg.textContent=L("لازم سعر وصورة واحدة على الأقل","Add a price and at least one photo");return}
+    save.disabled=true;
+    try{
+      const now=firebase.firestore.FieldValue.serverTimestamp();
+      await db.collection("accounts").doc(a.id).update({price:+price.value,notes:notes.value.slice(0,500),imgs,at:now,editedAt:now});
+      view("sale");
+    }catch(e){msg.textContent=L("الحفظ منجحش ","Save failed ")+(e.code||"");save.disabled=false}
+  },d);
+  const msg=add("p","",d);
+}
+panel.addEventListener("click",e=>{
+  const b=e.target.closest("button");
+  if(b&&b.textContent.startsWith("👤")){e.stopPropagation();en=b.textContent.includes("My account");menu()}
+},true);
+})();
+</script>
 </body>
 </html>
