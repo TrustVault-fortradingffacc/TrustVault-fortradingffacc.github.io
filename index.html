@@ -958,5 +958,45 @@ pack("عضوية شهرية",610,true,monthly);
 pack("عضوية أسبوعية",150,true,weekly);
 })();
 </script>
+<script>
+(()=>{
+const LINK="https://ipn.eg/S/omarahmedelsadaty/instapay/1nIqU0";
+document.querySelectorAll("main .box h2").forEach(h=>{
+  if(h.textContent.includes("إنستاباي"))h.parentElement.remove();
+});
+const form=$("gemId").form;
+function pay(label,price,id){
+  const shade=document.createElement("div");
+  shade.style.cssText="position:fixed;inset:0;z-index:10;background:#000d;display:flex;align-items:center;justify-content:center;padding:16px";
+  shade.innerHTML='<div class="box" style="width:100%;max-width:420px;text-align:center"><h2></h2><p></p><p>طريقة الدفع المتاحة حاليًا: إنستاباي<br><span dir="ltr">omarahmedelsadaty@instapay</span></p><a class="big">💳 ادفع بإنستاباي</a><a>📤 ابعت صورة التحويل</a><button type="button">إلغاء</button></div>';
+  shade.querySelector("h2").textContent=label;
+  shade.querySelector("p").textContent="المبلغ: "+price+(id?" | ID: "+id:"");
+  const [go_,send]=shade.querySelectorAll("a");
+  for(const a of [go_,send]){
+    a.target="_blank";
+    a.style.cssText="display:block;padding:12px;border-radius:14px;margin-bottom:12px;text-decoration:none;border:1px solid var(--line);color:var(--ink)";
+  }
+  go_.style.color="#000";
+  go_.href=LINK;
+  send.href=wa("حوّلت بإنستاباي، وهبعت صورة التحويل.\nالطلب: "+label+"\nالمبلغ: "+price+(id?"\nID: "+id:"\n(بالأكونت)"));
+  shade.querySelector("button").onclick=()=>shade.remove();
+  document.body.append(shade);
+}
+form.addEventListener("click",e=>{
+  const b=e.target.closest("button");
+  if(!b)return;
+  const s=b.querySelectorAll("span");
+  if(s.length<2)return;
+  e.preventDefault();e.stopPropagation();
+  let h=b;
+  while(h&&h.tagName!=="H2")h=h.previousElementSibling;
+  const needId=!(h&&h.textContent.includes("بالأكونت"));
+  const id=$("gemId").value.trim();
+  if(needId&&!/^\d+$/.test(id)){$("msg").textContent="اكتب ID اللاعب الأول.";$("gemId").focus();return}
+  $("msg").textContent="";
+  pay(s[0].textContent,s[1].textContent,needId?id:"");
+},true);
+})();
+</script>
 </body>
 </html>
