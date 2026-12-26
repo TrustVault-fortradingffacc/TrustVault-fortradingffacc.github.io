@@ -18,9 +18,10 @@ h2{margin:6px 0 12px;color:var(--gold)}
 p{color:var(--mute)}
 button,input,textarea{font:inherit;width:100%;padding:14px;border-radius:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);margin-bottom:12px}
 button{font-weight:700;cursor:pointer}
-.big{background:linear-gradient(90deg,#b77900,#ffc53d,#b77900);border:0;color:#000;font-size:1.3rem;font-weight:900}
+.big,article a{background:linear-gradient(90deg,#b77900,#ffc53d,#b77900);border:0;color:#000;font-size:1.3rem;font-weight:900}
 .box,article{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;margin-bottom:14px}
-.sold{opacity:.5}
+article a{display:block;text-align:center;border-radius:12px;padding:10px;text-decoration:none;font-size:1rem}
+.sold{opacity:.5}.sold a{pointer-events:none;background:#666}
 </style>
 </head>
 <body>
@@ -28,7 +29,7 @@ button{font-weight:700;cursor:pointer}
 <div class="brand">
 <img src="file_00000000b1f49246929e8970c0fe0a53.png" alt="لوجو TrustVault">
 <h1>TrustVault</h1>
-<p>خزنة الأساطير لحسابات فري فاير 🔥</p>
+<p id="tag" dir="ltr">FREE FIRE ACCOUNT MARKETPLACE</p>
 </div>
 
 <div id="auth">
@@ -81,7 +82,7 @@ const WHATSAPP="201556091015";
 let accounts=[],db,stop;
 const $=id=>document.getElementById(id);
 const wa=t=>"https://wa.me/"+WHATSAPP+"?text="+encodeURIComponent(t);
-function go(v){$("msg").textContent="";$("tell").hidden=true;for(const id of ["auth","home","buy","sell"]) $(id).hidden=id!==v;scrollTo(0,0);}
+function go(v){$("msg").textContent="";$("tell").hidden=true;$("tag").textContent=v==="buy"||v==="sell"?"YOUR ACCOUNT, IN OUR TRUST":"FREE FIRE ACCOUNT MARKETPLACE";for(const id of ["auth","home","buy","sell"]) $(id).hidden=id!==v;scrollTo(0,0);}
 const esc=t=>String(t??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
 function show(){
   const me=firebase.apps.length&&firebase.auth().currentUser;
@@ -90,7 +91,7 @@ function show(){
   ${(a.imgs||[]).filter(i=>String(i).startsWith("data:image/jpeg;base64,")).map(i=>`<img src="${esc(i)}" alt="صورة الحساب" style="width:100%;border-radius:10px">`).join("")}
   <p>ID: ${esc(a.gid)}<br>المستوى ${esc(a.level)}<br>${esc(a.notes)}</p>
   <h2>${esc(a.price)} ج.م</h2>
-  ${me&&me.uid===a.uid?`<button type="button" data-del="${esc(a.id)}">امسح إعلاني</button>`:""}</article>`).join("")||"<p>مفيش حسابات معروضة.</p>";
+  ${me&&me.uid===a.uid?`<button type="button" data-del="${esc(a.id)}">امسح إعلاني</button>`:`<a target="_blank" href="${wa("عايز أسأل عن الحساب #"+a.code+" ID: "+a.gid)}">${a.sold?"اتباع":"اسأل على واتساب"}</a>`}</article>`).join("")||"<p>مفيش حسابات معروضة.</p>";
 }
 $("q").oninput=show;
 show();
