@@ -998,5 +998,53 @@ form.addEventListener("click",e=>{
 },true);
 })();
 </script>
-</body>
-</html>
+<script>
+(()=>{
+const LINK="https://ipn.eg/S/omarahmedelsadaty/instapay/1nIqU0";
+const monthly="1798325867331.jpg",weekly="weekly(1).png";
+document.querySelectorAll("main .box h2").forEach(h=>{
+  if(h.textContent.includes("إنستاباي"))h.parentElement.remove();
+});
+const f=$("gemId").form;
+f.innerHTML="";
+const add=(tag,parent,text,css)=>{
+  const e=document.createElement(tag);e.textContent=text||"";
+  if(css)e.style.cssText=css;
+  if(tag==="button")e.type="button";
+  parent.append(e);return e;
+};
+add("h2",f,"💎 شحن جواهر وعضويات");
+const idInput=add("input",f);
+idInput.id="gemId";idInput.inputMode="numeric";idInput.placeholder="ID اللاعب";
+
+const cart=new Map(),items=[];
+function section(title){add("h2",f,title)}
+function item(name,price,needId,img){
+  const it={name,price,needId};items.push(it);
+  const row=add("div",f,"","display:flex;align-items:center;gap:8px;padding:10px;margin-bottom:10px;border:1px solid var(--line);border-radius:14px;background:var(--card)");
+  if(img){const i=add("img",row,"","width:44px;height:44px;object-fit:contain");i.src=img;i.alt="";i.onerror=()=>i.remove()}
+  const info=add("div",row,"","flex:1");
+  add("div",info,name.replace(/ \((بالأكونت|ID)\)$/,""));
+  add("div",info,price+" ج.م","color:var(--gold)");
+  const css="width:42px;flex:none;margin:0;padding:6px";
+  const minus=add("button",row,"−",css),count=add("span",row,"0"),plus=add("button",row,"+",css);
+  const change=d=>{
+    const n=Math.max(0,(cart.get(it)||0)+d);
+    n?cart.set(it,n):cart.delete(it);
+    count.textContent=n;draw();
+  };
+  plus.onclick=()=>change(1);
+  minus.onclick=()=>change(-1);
+}
+section("الجواهر بالـ ID");
+[[110,65],[230,130],[340,195],[580,310],[920,490],[1188,580],[2000,970],[2400,1300],[3000,1400]]
+  .forEach(([q,p])=>item(q+" 💎",p,true));
+section("العضويات بالأكونت");
+item("عضوية شهرية (بالأكونت)",500,false,monthly);
+item("عضوية أسبوعية (بالأكونت)",110,false,weekly);
+section("العضويات عن طريق الـ ID");
+item("عضوية شهرية (ID)",610,true,monthly);
+item("عضوية أسبوعية (ID)",150,true,weekly);
+
+const bill=add("div",f);bill.className="box";
+add("h2",bill,"
