@@ -196,7 +196,7 @@ $("shade").onclick=close;
 function settings(){
   open();const u=auth.currentUser;
   if(u)el("button","👤 "+L("حسابي","My account"),mine);
-  if(u&&u.providerData.some(p=>p.providerId==="google.com"))el("button","🔑 "+L("تعديل ال username or password","Edit username or password"),()=>{
+  if(u&&u.providerData.some(p=>p.providerId==="google.com"))el("button","🔑 "+L("تعديل اسم المستخدم أو الباسورد","Edit username or password"),()=>{
     open();el("button","← "+L("رجوع","Back"),settings);accountForm(el("div",""),L);
   });
   link("🛠️ "+L("إبلاغ عن مشكلة","Report a problem"),"عندي مشكلة: ");
