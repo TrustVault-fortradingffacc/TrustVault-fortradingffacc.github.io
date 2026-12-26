@@ -635,5 +635,113 @@ auth.onAuthStateChanged(async u=>{
 });
 })();
       </script>
+  <script>
+(()=>{
+let admin=false;
+const base=show,sales={},found={};
+const T=(a,e)=>document.documentElement.lang==="en"?e:a;
+const add=(tag,parent,text)=>{
+  const e=document.createElement(tag);e.textContent=text||"";
+  if(tag==="button")e.type="button";
+  parent.append(e);return e;
+};
+
+const bar=document.createElement("div");
+$("list").before(bar);
+const num=()=>{const i=add("input",bar);i.type="number";i.min=0;return i};
+const min=num(),max=num(),lvl=num();
+const sort=add("select",bar);
+sort.style.cssText="width:100%;padding:14px;margin-bottom:12px;border-radius:14px;background:var(--card);color:var(--ink);border:1px solid var(--line);font:inherit";
+for(const v of ["new","cheap","dear","level"])add("option",sort).value=v;
+function labels(){
+  [[min,"أقل سعر","Min price"],[max,"أعلى سعر","Max price"],[lvl,"أقل مستوى","Min level"]].forEach(([i,a,e])=>i.placeholder=i._ph=T(a,e));
+  [["الأحدث","Newest"],["الأرخص","Cheapest"],["الأغلى","Most expensive"],["أعلى مستوى","Highest level"]].forEach(([a,e],i)=>sort.options[i].textContent=T(a,e));
+}
+bar.oninput=()=>show();
+
+async function getDoc(code){
+  const a=accounts.find(x=>String(x.code)===code);
+  if(a)return a;
+  if(!found[code]){
+    let q=db.collection("accounts").where("code","==",code);
+    if(!auth.currentUser)q=q.where("sold","==",false);
+    const d=(await q.get()).docs[0];
+    found[code]={...d.data(),id:d.id};
+  }
+  return found[code];
+}
+function soldCount(uid){
+  return sales[uid]??=db.collection("accounts").where("uid","==",uid).where("sold","==",true).get().then(q=>q.size);
+}
+
+async function extras(card,code){
+  const share=add("button",card,T("🔗 مشاركة","🔗 Share"));
+  share.style.marginTop="10px";
+  share.onclick=async()=>{
+    const url=location.origin+location.pathname+"?code="+code;
+    try{
+      if(navigator.share)await navigator.share({title:"TrustVault #"+code,url});
+      else{await navigator.clipboard.writeText(url);share.textContent=T("اتنسخ اللينك ✓","Link copied ✓")}
+    }catch(e){}
+  };
+  const a=await getDoc(code),u=auth.currentUser,sold=card.classList.contains("sold");
+  const ask=card.querySelector("a");
+  function paint(){
+    if(ask&&!sold){
+      ask.textContent=a.reserved?T("🔒 محجوز","🔒 Reserved"):T("اسأل على واتساب","Ask on WhatsApp");
+      ask.style.pointerEvents=a.reserved?"none":"";
+      ask.style.opacity=a.reserved?.5:1;
+    }
+  }
+  paint();
+  if(u&&!sold&&(admin||u.uid===a.uid)){
+    const b=add("button",card);
+    const label=()=>b.textContent=a.reserved?T("🔓 فك الحجز","🔓 Unreserve"):T("🔒 احجز الحساب","🔒 Reserve");
+    label();
+    b.onclick=async()=>{
+      try{
+        const v=!a.reserved;
+        await db.collection("accounts").doc(a.id).update({reserved:v});
+        a.reserved=v;label();paint();
+      }catch(e){$("msg").textContent=T("الحجز منجحش (","Failed (")+e.code+")"}
+    };
+  }
+  if(!u)return;
+  try{
+    const n=await soldCount(a.uid);
+    if(n){
+      const p=add("p",card,(n>=3?T("✅ بائع موثوق · ","✅ Trusted seller · "):"")+T("حسابات اتباعت: ","Sold: ")+n);
+      p.style.fontSize=".85rem";
+    }
+  }catch(e){}
+}
+
+show=function(){
+  base();labels();
+  const items=[...$("list").querySelectorAll("article")].map((card,i)=>{
+    const text=card.textContent;
+    return {card,i,code:text.match(/#(\d{5})/)[1],
+      price:+(text.match(/([\d.]+) (?:ج\.م|EGP)/)||[0,0])[1],
+      level:+(text.match(/(?:المستوى|Level) (\d+)/)||[0,0])[1]};
+  });
+  const by={new:(a,b)=>a.i-b.i,cheap:(a,b)=>a.price-b.price,dear:(a,b)=>b.price-a.price,level:(a,b)=>b.level-a.level};
+  items.sort(by[sort.value]).forEach(x=>{
+    x.card.hidden=(min.value&&x.price<+min.value)||(max.value&&x.price>+max.value)||(lvl.value&&x.level<+lvl.value);
+    $("list").append(x.card);
+    extras(x.card,x.code).catch(e=>console.log(e));
+  });
+};
+
+const shared=new URLSearchParams(location.search).get("code");
+if(shared)$("q").value=shared;
+let opened=false;
+auth.onAuthStateChanged(async u=>{
+  admin=false;
+  if(u){try{admin=(await db.collection("admins").doc(u.uid).get()).exists}catch(e){}}
+  if(u&&shared&&!opened){opened=true;go("buy")}
+  show();
+});
+})();
+      </script>
 </body>
 </html>
