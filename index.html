@@ -25,8 +25,9 @@ article a{display:block;text-align:center;background:var(--hot);color:#fff;paddi
 <header><h1>متجر فري فاير</h1><p>اشتري أو بيع حسابك.</p></header>
 <main>
 <div id="auth">
+<button type="button" class="big" id="google">الدخول بحساب جوجل</button>
 <form id="mail">
-<h2>تسجيل الدخول</h2>
+<h2>أو بالإيميل</h2>
 <input id="em" type="email" required placeholder="الإيميل">
 <input id="pw" type="password" required minlength="6" placeholder="الباسورد (6 حروف على الأقل)">
 <button class="big" value="in">دخول</button>
@@ -34,7 +35,7 @@ article a{display:block;text-align:center;background:var(--hot);color:#fff;paddi
 <button type="button" id="forgot">نسيت الباسورد</button>
 </form>
 <form id="phone">
-<h2>أو ادخل برقم الموبايل</h2>
+<h2>أو برقم الموبايل</h2>
 <input id="tel" type="tel" required pattern="01[0125][0-9]{8}" placeholder="01xxxxxxxxx">
 <button>ابعت كود</button>
 </form>
@@ -106,14 +107,7 @@ $("sell").onsubmit=e=>{
   window.open(wa("عايز أبيع حساب\nID: "+$("gid").value+"\nاللفل: "+$("lv").value+"\nملاحظات: "+$("nt").value+"\nالسعر: "+$("pr").value+" ج.م"),"_blank");
 };
 
-const errors={
-  "auth/email-already-in-use":"الإيميل ده متسجل قبل كده. دوس دخول أو نسيت الباسورد.",
-  "auth/invalid-credential":"الإيميل أو الباسورد غلط، أو لسه معملتش حساب.",
-  "auth/weak-password":"الباسورد ضعيف.",
-  "auth/too-many-requests":"محاولات كتير. استنى شوية.",
-  "auth/network-request-failed":"مشكلة في النت."
-};
-const fail=err=>say((errors[err.code]||"حصل خطأ")+" ("+err.code+")");
+const fail=err=>say("حصل خطأ ("+err.code+")");
 
 firebase.initializeApp(firebaseConfig);
 const auth=firebase.auth();
@@ -121,6 +115,8 @@ auth.languageCode="ar";
 auth.onAuthStateChanged(u=>{
   if(u&&(u.emailVerified||u.phoneNumber)) go("home");
 });
+
+$("google").onclick=()=>auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()).catch(fail);
 
 $("mail").onsubmit=async e=>{
   e.preventDefault();
