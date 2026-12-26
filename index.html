@@ -145,7 +145,7 @@ auth.onAuthStateChanged(u=>{
     err=>$("msg").textContent="تحميل الحسابات منجحش. ("+err.code+")");
   if(u) $("hello").textContent="أهلاً "+(u.displayName||"")+" 👋";
 });
-$("google").onclick=()=>auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()).catch(e=>$("msg").textContent="الدخول منجحش، افتح الموقع من Chrome. (\"+e.code+\")");
+$("google").onclick=()=>auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()).catch(e=>$("msg").textContent="الدخول منجحش، افتح الموقع من Chrome. ("+e.code+")");
 $("out").onclick=()=>auth.signOut();
 </script>
 </body>
