@@ -9,7 +9,7 @@
 :root{--card:#120f08;--ink:#fff8e6;--mute:#bfb394;--gold:#ffc53d;--line:#5a4610;color-scheme:dark}
 *{box-sizing:border-box;margin:0}
 body{font-family:Cairo,sans-serif;background:#000;color:var(--ink);line-height:1.7}
-main{max-width:520px;margin:auto;padding:20px 16px}
+main{max-width:520px;margin:auto;padding:60px 16px 20px}
 [hidden]{display:none!important}
 .brand{text-align:center;padding-bottom:20px}
 .brand img{width:220px;max-width:100%}
@@ -22,6 +22,16 @@ button{font-weight:700;cursor:pointer}
 .box,article{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;margin-bottom:14px}
 article a{display:block;text-align:center;border-radius:12px;padding:10px;text-decoration:none;font-size:1rem}
 .sold{opacity:.5}.sold a{pointer-events:none;background:#666}
+#top{position:absolute;top:10px;left:10px;display:flex;gap:8px;direction:ltr}
+#top button{width:auto;margin:0;padding:6px 12px}
+#shade{position:fixed;inset:0;background:#0009;z-index:5}
+#panel{position:fixed;top:0;bottom:0;left:0;width:50%;min-width:210px;overflow-y:auto;background:var(--card);border-right:1px solid var(--line);padding:12px;z-index:6}
+#panel button,#panel a{display:block;width:100%;margin:0 0 10px;padding:10px;font-size:.9rem;border:1px solid var(--line);border-radius:12px;color:var(--ink);text-align:center;text-decoration:none}
+#panel h3{color:var(--gold);font-size:.95rem;margin:12px 0 6px}
+#panel p{font-size:.85rem;margin-bottom:8px;overflow-wrap:anywhere}
+#panel details{border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:10px}
+#panel summary{cursor:pointer;font-weight:900;color:var(--gold);font-size:.9rem}
+#panel details p{margin-top:10px}
 </style>
 </head>
 <body>
@@ -74,6 +84,9 @@ article a{display:block;text-align:center;border-radius:12px;padding:10px;text-d
 <p id="msg" role="status"></p>
 <a id="tell" target="_blank" hidden>ابعت كود إعلانك على واتساب</a>
 </main>
+<div id="top"><button type="button" id="bSet">⚙️ Settings</button><button type="button" id="bInfo">ℹ️ Info</button></div>
+<div id="shade" hidden></div>
+<aside id="panel" hidden></aside>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
@@ -144,6 +157,105 @@ auth.onAuthStateChanged(u=>{
 });
 $("google").onclick=()=>auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()).catch(e=>$("msg").textContent="الدخول منجحش، افتح الموقع من Chrome. ("+e.code+")");
 $("out").onclick=()=>auth.signOut();
+</script>
+<script>
+(()=>{
+const EN={
+"ادخل عالم الأساطير":"Enter the world of legends",
+"اشتري حساب أحلامك أو اعرض حسابك للبيع. كل حساب له كود خاص تسأل بيه على واتساب.":"Buy your dream account or list yours for sale. Each account has a code to ask about on WhatsApp.",
+"الدخول بحساب جوجل":"Sign in with Google","🛒 شراء حساب":"🛒 Buy an account","💰 بيع حساب":"💰 Sell an account",
+"إزاي بنشتغل؟":"How it works","1. اختار حساب أو ابعت بيانات حسابك.":"1. Pick an account or send yours.","2. كلمنا على واتساب.":"2. Message us on WhatsApp.","3. اتفق على السعر والتسليم.":"3. Agree on price and delivery.",
+"⚠️ رقمنا الوحيد 01556091015. متبعتش باسورد أو كود تحقق لأي حد.":"⚠️ Our only number is 01556091015. Never send a password or verification code to anyone.",
+"خروج":"Log out","رجوع":"Back","بيع حسابك":"Sell your account","صور الحساب":"Account photos",
+"لحد 3 صور. متكتبش ولا تصوّر الإيميل أو الباسورد.":"Up to 3 photos. Don't include your email or password.",
+"الإعلان هيظهر لكل المشترين المسجلين.":"All signed-in buyers will see your listing.","انشر الحساب للبيع":"List for sale",
+"ابعت كود إعلانك على واتساب":"Send your listing code on WhatsApp","اسأل على واتساب":"Ask on WhatsApp","امسح إعلاني":"Delete my listing","اتباع":"Sold","مفيش حسابات معروضة.":"No accounts listed.","جاري النشر...":"Publishing...","تمسح الإعلان؟":"Delete this listing?",
+"ID الحساب":"Account ID","لفل الحساب":"Account level","ملاحظات (اختياري)":"Notes (optional)","سعر البيع بالجنيه":"Price in EGP","🔍 ابحث بكود الحساب":"🔍 Search by account code"};
+const RULES=[[/^حساب #/,"Account #"],[/^المستوى /,"Level "],[/ ج\.م$/," EGP"],[/^أهلاً /,"Hello "],[/^إعلانك اتنشر بالكود #/,"Listed with code #"],[/^النشر منجحش\./,"Publishing failed."],[/^المسح منجحش\./,"Delete failed."],[/^تحميل الحسابات منجحش\./,"Loading failed."],[/^الدخول منجحش، افتح الموقع من Chrome\./,"Sign-in failed, open the site in Chrome."]];
+let lang="ar";try{lang=localStorage.getItem("lang")||"ar"}catch(e){}
+const L=(a,e)=>lang==="en"?e:a;
+const tr=s=>{if(lang!=="en")return s;const k=s.trim();return EN[k]||RULES.reduce((x,[r,v])=>x.replace(r,v),k)};
+function translate(){
+  const w=document.createTreeWalker(document.querySelector("main"),NodeFilter.SHOW_TEXT);
+  let n;while(n=w.nextNode()){
+    if(!n.nodeValue.trim())continue;
+    if(n._ar===undefined||(n.nodeValue!==n._ar&&n.nodeValue!==n._out))n._ar=n.nodeValue;
+    n._out=tr(n._ar);if(n.nodeValue!==n._out)n.nodeValue=n._out;
+  }
+  document.querySelectorAll("main [placeholder]").forEach(el=>{el._ph=el._ph||el.placeholder;el.placeholder=tr(el._ph)});
+  document.documentElement.lang=lang;document.documentElement.dir=L("rtl","ltr");
+}
+new MutationObserver(translate).observe(document.querySelector("main"),{childList:true,subtree:true});
+const ask=window.confirm.bind(window);window.confirm=m=>ask(tr(m));
+const panel=$("panel");
+function el(tag,text,fn){const e=document.createElement(tag);e.textContent=text;if(tag==="button"){e.type="button";e.onclick=fn}panel.append(e);return e}
+function link(text,msg){const a=el("a",text);a.href=wa(msg);a.target="_blank"}
+function open(){panel.textContent="";panel.hidden=$("shade").hidden=false;el("button","✕",close)}
+function close(){panel.hidden=$("shade").hidden=true}
+$("shade").onclick=close;
+function settings(){
+  open();const u=auth.currentUser;
+  if(u)el("button","👤 "+L("حسابي","My account"),mine);
+  link("🛠️ "+L("إبلاغ عن مشكلة","Report a problem"),"عندي مشكلة: ");
+  link("💡 "+L("اقتراحات للتحسين","Suggestions"),"عندي اقتراح: ");
+  el("h3",L("اللغة","Language"));
+  for(const [code,name] of [["ar","🇸🇦 العربية"],["en","🇬🇧 English"]])
+    el("button",name+(lang===code?" ✓":""),()=>{lang=code;try{localStorage.setItem("lang",code)}catch(e){}translate();settings()});
+  if(u)el("button","🚪 "+L("تسجيل الخروج","Log out"),()=>{close();auth.signOut()});
+}
+async function mine(){
+  open();el("button","← "+L("رجوع","Back"),settings);
+  const u=auth.currentUser,wait=el("p",L("جاري التحميل...","Loading..."));
+  try{
+    const [s,b]=await Promise.all(["uid","buyer"].map(f=>db.collection("accounts").where(f,"==",u.uid).get()));
+    if(!wait.isConnected)return;
+    wait.remove();
+    const list=(title,rows)=>{el("h3",title);if(!rows.length)el("p",L("مفيش لسه.","Nothing yet."));rows.forEach(a=>el("p","#"+a.code+" | "+a.price+L(" ج.م"," EGP")))};
+    const sell=s.docs.map(d=>d.data()),buy=b.docs.map(d=>d.data()).filter(a=>a.sold);
+    list(L("معروضة للبيع","Listed for sale"),sell.filter(a=>!a.sold));
+    list(L("الحسابات التي تم بيعها","Sold accounts"),sell.filter(a=>a.sold));
+    list(L("الحسابات التي تم شرائها","Bought accounts"),buy);
+    el("p",L("كودك: ","Your ID: ")+u.uid);
+  }catch(e){wait.textContent=L("التحميل منجحش.","Loading failed.")}
+}
+$("bSet").onclick=settings;
+function box(title,items){
+  const d=document.createElement("details"),s=document.createElement("summary");
+  s.textContent=title;d.append(s);
+  items.forEach((t,i)=>{const p=document.createElement("p");p.textContent=(i+1)+"- "+t;d.append(p)});
+  panel.append(d);
+}
+$("bInfo").onclick=()=>{
+  open();
+  box(L("شروط بيع الحسابات","Account selling terms"),lang==="en"?[
+    "To verify the account shown in the photo, before any purchase the site team signs in to the seller's account through a secondary link, takes screenshots and sends them to the buyer, to confirm the details are correct and there is no recovery link.",
+    "Before the buyer transfers money to the team, the team confirms through the seller that the account has no recovery link or any secondary link (primary link only).",
+    "Payments are made in Egyptian pounds only (inside Egypt). Dollars are used only for purchases between countries.",
+    "No bargaining on the price, because the seller has set it carefully.",
+    "The seller may not contact the buyer for any reason. All contact goes through the Trust Vault team to avoid fraud or theft.",
+    "The site takes 0.05 of the sale price, with a maximum of 200 EGP and a minimum of 10 EGP, as the fee for selling and buying safely and accurately."
+  ]:[
+    "للتأكد من بيانات الحساب المرفق صورة على الموقع قبل عمليات الشراء، يدخل فريق عمل الموقع إلى حساب البائع عن طريق (ربط ثانوي) ويتم تصوير الحساب وإرسال الصور للمشتري للتأكد بأن بيانات الحساب صحيحة وبأن لا يوجد ربط استعادة بالحساب.",
+    "قبل إرسال التحويل من المشتري إلى فريق عمل الموقع، يتأكد فريق العمل عن طريق البائع بأن الحساب لا يحتوي على ربط استعادة أو أي ربط ثانوي (الربط الأساسي فقط).",
+    "يتم تحويل المبالغ بعملة الجنيه المصري فقط (داخل مصر). ولا يستخدم الدولار إلا في حالة شراء الحسابات عبر الدول.",
+    "لا يوجد أي فصال في مبلغ الحساب، لأن البائع قد وضع السعر المقدر من رأيه للحساب بكل تأني.",
+    "لا يمكن للبائع التواصل مع المشتري تحت أي سبب، وإنما التواصل يتم عن طريق فريق عمل Trust Vault لتفادي أي عملية نصب أو سرقة.",
+    "يأخذ الموقع نسبة تعادل 0.05 من ثمن سعر بيع الحساب، وبحد أقصى 200 ج.م وبحد أدنى 10 ج.م، وتعد هذه النسبة ثمناً لخدمة بيع وشراء الحساب بكل أمان وبأعلى مقاييس الدقة."
+  ]);
+  box(L("خطوات بيع أو شراء حساب على موقع Trust Vault","How to buy or sell on Trust Vault"),lang==="en"?[
+    "The buyer transfers the agreed amount to the Trust Vault team.",
+    "As soon as the transfer arrives, the team takes the seller's full account details and makes sure the seller can't sign in or recover the account again.",
+    "The team sends the money to the seller.",
+    "The team sends the buyer the full details of the agreed account and makes sure the buyer signs in safely."
+  ]:[
+    "المشتري بيحول المبلغ المتفق عليه لفريق عمل موقع Trust Vault.",
+    "فريق عمل الموقع أول ما تحويل المشتري يوصل بيبدأ ياخد بيانات حساب البائع كاملة، والتأكد من عدم قدرة البائع بالدخول أو استعادة الحساب مرة أخرى.",
+    "يتم إرسال المبلغ للبائع عن طريق فريق عمل موقع Trust Vault.",
+    "يبدأ الفريق بإرسال بيانات الحساب المتفق عليه كاملة والتأكد من دخول المشتري الحساب بأمان."
+  ]);
+};
+translate();
+})();
 </script>
 </body>
 </html>
