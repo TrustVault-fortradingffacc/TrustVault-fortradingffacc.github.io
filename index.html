@@ -859,5 +859,56 @@ clear.onclick=()=>{
 show();
 })();
   </script>
+  <script>
+(()=>{
+const gem='<svg width="26" height="26" viewBox="0 0 24 24"><path d="M6 3h12l4 6-10 12L2 9z" fill="#35c8ff"/><path d="M2 9h20M8 9l4 12 4-12-4-6z" fill="none" stroke="#d9f6ff" stroke-width="1"/></svg>';
+
+const hello=$("hello");
+function greet(){
+  const u=auth.currentUser;
+  const p=u&&u.providerData.find(x=>x.providerId==="password");
+  if(!p)return;
+  const name=p.email.split("@")[0];
+  if(!hello.textContent.endsWith(" "+name+" 👋"))hello.textContent="أهلاً "+name+" 👋";
+}
+new MutationObserver(greet).observe(hello,{childList:true,characterData:true,subtree:true});
+auth.onIdTokenChanged(greet);
+
+const gems=document.createElement("form");
+gems.hidden=true;
+gems.innerHTML='<h2>💎 شحن جواهر</h2><input id="gemId" inputmode="numeric" pattern="[0-9]+" required placeholder="ID اللاعب"><input id="gemQty" type="number" min="1" required placeholder="عدد الجواهر"><p>ابعت الطلب وهنرد عليك بالسعر. مش محتاجين باسورد.</p><button class="big">اطلب على واتساب</button>';
+$("msg").before(gems);
+gems.onsubmit=e=>{
+  e.preventDefault();
+  window.open(wa("عايز أشحن جواهر\nID: "+$("gemId").value+"\nالعدد: "+$("gemQty").value),"_blank");
+};
+const prev=go;
+go=v=>{gems.hidden=true;prev(v)};
+
+const nav=document.createElement("nav");
+nav.style.cssText="position:fixed;bottom:0;left:0;right:0;z-index:4;display:flex;background:#120f08;border-top:1px solid var(--line)";
+document.body.append(nav);
+document.querySelector("main").style.paddingBottom="100px";
+function item(icon,text,fn){
+  const b=document.createElement("button");
+  b.type="button";
+  b.innerHTML=icon+"<br>"+text;
+  b.style.cssText="flex:1;margin:0;padding:8px;border:0;border-radius:0;font-size:.85rem;line-height:1.5";
+  b.onclick=()=>{
+    if(!$("auth").hidden){$("msg").textContent="سجل دخول أو تصفح الأول.";return}
+    fn();
+  };
+  nav.append(b);
+}
+item("🛒","شراء",()=>go("buy"));
+item("💰","بيع",()=>go("sell"));
+item(gem,"شحن جواهر",()=>{
+  go("home");
+  if($("home").hidden)return;
+  $("home").hidden=true;gems.hidden=false;scrollTo(0,0);
+});
+greet();
+})();
+  </script>
 </body>
 </html>
