@@ -1047,4 +1047,43 @@ item("عضوية شهرية (ID)",610,true,monthly);
 item("عضوية أسبوعية (ID)",150,true,weekly);
 
 const bill=add("div",f);bill.className="box";
-add("h2",bill,"
+add("h2",bill,"🧾 كدا انت طالب");
+const lines=add("div",bill),total=add("h2",bill);
+const pay=add("a",bill);pay.href=LINK;
+const logo=add("img",pay,"","height:36px;vertical-align:middle;margin-inline-end:8px");
+logo.src="instapay.png";logo.alt="";logo.onerror=()=>logo.remove();
+add("span",pay,"ادفع بإنستاباي");
+const send=add("a",bill,"📤 ابعت صورة التحويل");
+for(const a of [pay,send]){
+  a.target="_blank";
+  a.style.cssText="display:block;text-align:center;padding:12px;margin-bottom:12px;border:1px solid var(--line);border-radius:14px;text-decoration:none;color:var(--ink);font-weight:900";
+}
+
+const chosen=()=>items.filter(i=>cart.has(i));
+const sum=()=>chosen().reduce((s,i)=>s+i.price*cart.get(i),0);
+const text=i=>i.name+" × "+cart.get(i)+" = "+i.price*cart.get(i)+" ج.م";
+function draw(){
+  bill.hidden=!cart.size;
+  lines.textContent="";
+  chosen().forEach(i=>add("p",lines,text(i)));
+  total.textContent="الإجمالي: "+sum()+" ج.م";
+}
+function check(e){
+  const id=idInput.value.trim();
+  if(chosen().some(i=>i.needId)&&!/^\d+$/.test(id)){
+    e.preventDefault();
+    $("msg").textContent="اكتب ID اللاعب الأول.";idInput.focus();return false;
+  }
+  $("msg").textContent="";return true;
+}
+pay.onclick=check;
+send.onclick=e=>{
+  if(!check(e))return;
+  const id=idInput.value.trim();
+  send.href=wa("حوّلت بإنستاباي، وهبعت صورة التحويل.\n"+chosen().map(text).join("\n")+"\nالإجمالي: "+sum()+" ج.م"+(chosen().some(i=>i.needId)?"\nID: "+id:""));
+};
+draw();
+})();
+</script>
+</body>
+</html>
