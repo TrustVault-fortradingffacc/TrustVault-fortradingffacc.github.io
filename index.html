@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>متجر حسابات فري فاير</title>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#eef0f5;--card:#fff;--ink:#171a2b;--mute:#5b6078;--hot:#e8490f;--gold:#ffc53d;--head:#171a2b;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#10121d;--card:#1b1e2e;--ink:#eef0f8;--mute:#a4a9c2;--head:#262a42;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#10121d;--card:#1b1e2e;--ink:#eef0f8;--mute:#a4a9c2;--head:#262a42;color-scheme:dark}
+*{box-sizing:border-box;margin:0}
+body{font-family:Cairo,sans-serif;background:var(--bg);color:var(--ink);line-height:1.7}
+header{background:var(--head);color:#fff;padding:32px 16px;border-bottom:6px solid var(--gold)}
+.w{max-width:900px;margin:auto}
+h1{font-size:2rem;font-weight:900}
+main{padding:20px 16px}
+select{font:inherit;padding:8px;border-radius:8px;background:var(--card);color:var(--ink);border:1px solid var(--mute);margin-bottom:16px}
+#list{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(250px,1fr))}
+article{background:var(--card);border-radius:14px;padding:16px;border-inline-start:6px solid var(--hot)}
+article p{color:var(--mute)}
+.price{font-size:1.5rem;font-weight:900;color:var(--ink)!important}
+a{display:block;text-align:center;background:var(--hot);color:#fff;padding:10px;border-radius:8px;text-decoration:none;font-weight:700}
+.sold{opacity:.5}
+[hidden]{display:none!important}
+button,input,textarea{font:inherit;width:100%;padding:12px;border-radius:10px;border:1px solid var(--mute);background:var(--card);color:var(--ink);margin-bottom:12px}
+button{cursor:pointer;font-weight:700}
+.big{background:var(--hot);color:#fff;border:0;font-size:1.4rem;padding:28px}
+.back{width:auto;padding:6px 16px}.sold a{background:var(--mute);pointer-events:none}
+</style>
+</head>
+<body>
+<header><div class="w"><h1>متجر فري فاير</h1><p>اشتري أو بيع حسابك.</p></div></header>
+<main class="w">
+<div id="auth">
+<form id="mail">
+<h2>تسجيل الدخول</h2>
+<input id="em" type="email" required placeholder="الإيميل">
+<input id="pw" type="password" required minlength="6" placeholder="الباسورد (6 حروف على الأقل)">
+<button class="big" value="in">دخول</button>
+<button value="up">إنشاء حساب جديد</button>
+<button type="button" id="forgot">نسيت الباسورد</button>
+</form>
+<form id="phone">
+<h2>أو ادخل برقم الموبايل</h2>
+<input id="tel" type="tel" required pattern="01[0125][0-9]{8}" placeholder="01xxxxxxxxx">
+<button id="send">ابعت كود</button>
+</form>
+<form id="otp" hidden>
+<input id="code" inputmode="numeric" autocomplete="one-time-code" required placeholder="كود التأكيد">
+<button class="big">تأكيد الكود</button>
+</form>
+<div id="captcha"></div>
+<p id="msg" role="status"></p>
+</div>
+<div id="home" hidden>
+<button id="out" class="back">خروج</button>
+<button class="big" onclick="go('buy')">شراء حساب</button>
+<button class="big" onclick="go('sell')">بيع حساب</button>
+</div>
+<form id="sell" hidden>
+<button type="button" class="back" onclick="go('home')">رجوع</button>
+<h2>بيع حسابك</h2>
+<input id="gid" inputmode="numeric" pattern="[0-9]+" required placeholder="ID الحساب (إجباري)">
+<label for="ph">صور الحساب (إجباري)</label>
+<input id="ph" type="file" accept="image/*" multiple required>
+<div id="prev" style="display:flex;gap:6px;flex-wrap:wrap"></div>
+<input id="lv" type="number" min="1" required placeholder="لفل الحساب (إجباري)">
+<textarea id="sk" rows="3" placeholder="ملاحظات (اختياري)"></textarea>
+<input id="pr" type="number" min="1" required placeholder="سعر بيع الحساب بالجنيه (إجباري)">
+<p>بعد ما واتساب يفتح، ابعت الرسالة وارفق نفس الصور في الشات. متكتبش الإيميل أو الباسورد.</p>
+<button class="big">ابعت على واتساب</button>
+</form>
+<div id="buy" hidden>
+<button type="button" class="back" onclick="go('home')">رجوع</button><br>
+<select id="sort" aria-label="الترتيب"><option value="">الأحدث</option><option value="1">الأرخص أولاً</option><option value="-1">الأغلى أولاً</option></select>
+<div id="list"></div>
+</div>
+</main>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script>
+const firebaseConfig = {
+  apiKey: "AIzaSyD8c7Wsi0G_WxPnXxxo6mfFJsEWnTSKyv8",
+  authDomain: "trustvault-697b9.firebaseapp.com",
+  projectId: "trustvault-697b9",
+  appId: "1:297635968306:web:f47c894948466b042f532b"
+};
+// ===== عدّل هنا =====
+const WHATSAPP = "201556091015"; // رقمك بكود الدولة
+const accounts = [
+  {code:"13892", gid:"123456789", imgs:[], level:65, skins:"40 سكين + 3 أسلحة متطورة", price:900, sold:false},
+  {code:"27415", gid:"234567891", imgs:[], level:48, skins:"18 سكين", price:350, sold:false},
+  {code:"58064", gid:"345678912", imgs:[], level:72, skins:"90 سكين + إيموتات نادرة", price:2200, sold:true}
+];
+// ====================
+function show(){
+  const s=+document.getElementById("sort").value;
+  const rows=[...accounts];
+  if(s) rows.sort((a,b)=>(a.price-b.price)*s);
+  document.getElementById("list").innerHTML=rows.map(a=>`
+    <article class="${a.sold?'sold':''}">
+      <h2>حساب #${a.code}</h2>
+      <p>ID: ${a.gid}</p>
+      ${a.imgs.map(s=>`<img src="${s}" alt="صورة الحساب #${a.code}" style="width:100%;border-radius:8px">`).join("")||'<p>الصور هتتضاف قريب</p>'}
+      <p>المستوى ${a.level}<br>${a.skins}</p>
+      <p class="price">${a.price} ج.م</p>
+      <a target="_blank" rel="noopener" href="https://wa.me/${WHATSAPP}?text=${encodeURIComponent("عايز أسأل عن الحساب #"+a.code+"\nID: "+a.gid+"\nاللفل: "+a.level+"\nالسعر: "+a.price+" ج.م")}">${a.sold?'اتباع':'اسأل على واتساب'}</a>
+    </article>`).join("");
+}
+document.getElementById("sort").onchange=show;
+show();
+function go(v){for(const id of ["auth","home","buy","sell"]) document.getElementById(id).hidden=id!==v;}
+document.getElementById("ph").onchange=e=>{
+  const box=document.getElementById("prev");box.innerHTML="";
+  for(const f of e.target.files){const i=new Image();i.src=URL.createObjectURL(f);i.alt="صورة الحساب";i.style.cssText="width:80px;height:80px;object-fit:cover;border-radius:8px;margin-bottom:12px";box.append(i);}
+};
+document.getElementById("sell").onsubmit=e=>{
+  e.preventDefault();
+  const v=id=>document.getElementById(id).value;
+  window.open("https://wa.me/"+WHATSAPP+"?text="+encodeURIComponent("عايز أبيع حساب\nID: "+v("gid")+"\nاللفل: "+v("lv")+"\nملاحظات: "+v("sk")+"\nالسعر: "+v("pr")+" ج.م"),"_blank");
+};
+
+const $=id=>document.getElementById(id), say=t=>$("msg").textContent=t;
+firebase.initializeApp(firebaseConfig);
+const auth=firebase.auth();
+auth.languageCode="ar";
+auth.onAuthStateChanged(u=>go(u&&(u.emailVerified||u.phoneNumber)?"home":"auth"));
+let confirmation, captcha;
+$("phone").onsubmit=async e=>{
+  e.preventDefault();
+  $("send").disabled=true;
+  try{
+    captcha=captcha||new firebase.auth.RecaptchaVerifier("captcha",{size:"invisible"});
+    confirmation=await auth.signInWithPhoneNumber("+2"+$("tel").value,captcha);
+    $("otp").hidden=false;
+    say("بعتنالك كود في رسالة SMS.");
+  }catch(err){
+    if(captcha){captcha.clear();captcha=null;}
+    say("الكود متبعتش. راجع الرقم وحاول تاني. "+err.code);
+  }
+  $("send").disabled=false;
+};
+$("otp").onsubmit=async e=>{
+  e.preventDefault();
+  try{await confirmation.confirm($("code").value);$("otp").hidden=true;say("");}
+  catch(err){say("الكود غلط أو انتهى. اطلب كود جديد.");}
+};
+$("mail").onsubmit=async e=>{
+  e.preventDefault();
+  const up=e.submitter.value==="up";
+  try{
+    if(up){
+      const c=await auth.createUserWithEmailAndPassword($("em").value,$("pw").value);
+      await c.user.sendEmailVerification();
+      await auth.signOut();
+      say("بعتنالك لينك تأكيد على الإيميل. افتحه وبعدين سجل دخول.");
+    }else{
+      const c=await auth.signInWithEmailAndPassword($("em").value,$("pw").value);
+      if(!c.user.emailVerified){
+        await c.user.sendEmailVerification();
+        await auth.signOut();
+        say("إيميلك لسه متأكدش. بعتنالك اللينك تاني.");
+      }
+    }
+  }catch(err){say("العملية منجحتش. راجع الإيميل والباسورد وحاول تاني.");}
+};
+$("forgot").onclick=()=>auth.sendPasswordResetEmail($("em").value)
+  .then(()=>say("لو الإيميل مسجل، هيوصلك لينك تغيير الباسورد."))
+  .catch(()=>say("اكتب إيميل صحيح الأول."));
+$("out").onclick=()=>auth.signOut();
+</script>
+</body>
+</html>
