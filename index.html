@@ -519,5 +519,42 @@ auth.onAuthStateChanged(u=>{if(u)guest=false});
 auth.onIdTokenChanged(()=>{if(!gate.hidden&&ready())go("home")});
 })();
   </script>
+  <script>
+(()=>{
+let admin=false;
+const base=show;
+show=function(){
+  base();
+  if(!admin)return;
+  $("list").querySelectorAll("article").forEach(card=>{
+    const b=document.createElement("button");
+    b.type="button";b.style.marginTop="10px";
+    const label=()=>b.textContent=card.classList.contains("sold")?"↩️ رجّعه لسه متباعش":"✅ علّمه اتباع";
+    label();
+    b.onclick=async()=>{
+      const sold=!card.classList.contains("sold");
+      if(!confirm(sold?"تعلّم الحساب إنه اتباع؟":"ترجّع الحساب إنه لسه متباعش؟"))return;
+      b.disabled=true;
+      try{
+        const code=card.textContent.match(/#(\d{5})/)[1];
+        const q=await db.collection("accounts").where("code","==",code).get();
+        const found=q.docs.filter(d=>card.textContent.includes("ID: "+d.data().gid));
+        if(found.length!==1)throw {code:"duplicate"};
+        await found[0].ref.update(sold?{sold}:{sold,buyer:firebase.firestore.FieldValue.delete()});
+        card.classList.toggle("sold",sold);label();
+      }catch(e){$("msg").textContent="التعديل منجحش. ("+e.code+")"}
+      b.disabled=false;
+    };
+    card.append(b);
+  });
+};
+auth.onAuthStateChanged(async u=>{
+  admin=false;
+  if(!u)return;
+  try{admin=(await db.collection("admins").doc(u.uid).get()).exists}catch(e){}
+  show();
+});
+})();
+  </script>
 </body>
 </html>
