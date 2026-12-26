@@ -910,5 +910,24 @@ item(gem,"شحن جواهر",()=>{
 greet();
 })();
   </script>
+  <script>
+(()=>{
+$("home").querySelectorAll("button.big").forEach(b=>b.remove());
+
+const nav=document.querySelector("body > nav");
+const [buy,sell]=nav.children;
+buy.innerHTML="🛒<br>شراء حسابات";
+sell.innerHTML="💰<br>بيع حسابات";
+
+const home=document.createElement("button");
+home.type="button";
+home.innerHTML="🏠<br>الرئيسية";
+home.style.cssText=buy.style.cssText;
+home.onclick=()=>{
+  if($("auth").hidden){go("home");scrollTo(0,0)}
+};
+nav.prepend(home);
+})();
+</script>
 </body>
 </html>
