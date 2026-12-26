@@ -163,7 +163,7 @@ $("mail").onsubmit=async e=>{
         say("إيميلك لسه متأكدش. بعتنالك اللينك تاني.");
       }
     }
-  }catch(err){say("العملية منجحتش. راجع الإيميل والباسورد وحاول تاني.");}
+  }catch(err){say("العملية منجحتش: "+err.code);}
 };
 $("forgot").onclick=()=>auth.sendPasswordResetEmail($("em").value)
   .then(()=>say("لو الإيميل مسجل، هيوصلك لينك تغيير الباسورد."))
