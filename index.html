@@ -460,5 +460,64 @@ $("q").oninput=()=>show();
 show();
 })();
   </script>
+  <script>
+(()=>{
+let guest=false;
+const prevGo=go;
+const ready=()=>!!auth.currentUser&&auth.currentUser.providerData.some(p=>p.providerId==="password");
+const add=(tag,text,parent)=>{
+  const e=document.createElement(tag);e.textContent=text;
+  if(tag==="button")e.type="button";
+  parent.append(e);return e;
+};
+
+const note=add("p","لازم تسجل دخول الأول علشان الخصائص دي تتفتح لك",$("auth"));
+note.className="box";note.hidden=true;$("auth").prepend(note);
+
+const gate=add("div","",document.querySelector("main"));
+gate.hidden=true;$("msg").before(gate);
+add("h2","اعمل يوزر وباسورد عشان تكمل",gate);
+const form=add("div","",gate);
+add("button","تسجيل الخروج",gate).onclick=()=>auth.signOut();
+
+function needLogin(){
+  guest=false;prevGo("auth");gate.hidden=true;note.hidden=false;
+}
+go=function(v){
+  note.hidden=true;
+  if(auth.currentUser&&!ready()){
+    prevGo(v);
+    for(const id of ["auth","home","buy","sell"])$(id).hidden=true;
+    if(gate.hidden){gate.hidden=false;accountForm(form,a=>a)}
+    return;
+  }
+  gate.hidden=true;
+  if(!auth.currentUser&&guest&&v==="sell")return needLogin();
+  $("out").hidden=!auth.currentUser;
+  prevGo(v);
+};
+
+add("button","تصفح بدون تسجيل دخول",$("auth")).onclick=()=>{
+  guest=true;
+  if(stop)stop();
+  stop=db.collection("accounts").where("sold","==",false).limit(100).onSnapshot(q=>{
+    accounts=q.docs.map(d=>({...d.data(),id:d.id})).sort((a,b)=>(b.at?.seconds||0)-(a.at?.seconds||0));
+    show();
+  },e=>$("msg").textContent="تحميل الحسابات منجحش. ("+e.code+")");
+  go("home");
+  $("hello").textContent="أهلاً بيك 👋";
+};
+
+document.addEventListener("click",e=>{
+  if(ready())return;
+  if(!e.target.closest("#bSet,#bInfo,#list a,#list button"))return;
+  e.preventDefault();e.stopPropagation();
+  if(!auth.currentUser)needLogin();
+},true);
+
+auth.onAuthStateChanged(u=>{if(u)guest=false});
+auth.onIdTokenChanged(()=>{if(!gate.hidden&&ready())go("home")});
+})();
+  </script>
 </body>
 </html>
