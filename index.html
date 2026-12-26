@@ -1085,5 +1085,15 @@ send.onclick=e=>{
 draw();
 })();
 </script>
+<script>
+document.addEventListener("click",e=>{
+  const a=e.target.closest('a[href*="ipn.eg"]');
+  if(!a||e.defaultPrevented)return;
+  const m=a.parentElement.textContent.match(/الإجمالي: (\d+)/);
+  if(!m)return;
+  try{navigator.clipboard.writeText(m[1]).catch(()=>{})}catch(x){}
+  document.getElementById("msg").textContent="المبلغ "+m[1]+" ج.م اتنسخ، الصقه في خانة المبلغ.";
+});
+</script>
 </body>
 </html>
