@@ -407,5 +407,58 @@ auth.onAuthStateChanged(u=>{
 });
 })();
 </script>
+  <script>
+(()=>{
+const base=show,baseGo=go,tried=new Set();
+let seller=null,rows=[];
+const myName=()=>{
+  const u=firebase.auth().currentUser;
+  const p=u&&u.providerData.find(x=>x.providerId==="password");
+  return p?p.email.split("@")[0]:"";
+};
+const make=(tag,text,css)=>{
+  const e=document.createElement(tag);
+  e.textContent=text;e.style.cssText=css;
+  if(tag==="button")e.type="button";
+  return e;
+};
+show=function(){
+  const all=accounts;
+  if(seller)accounts=rows;
+  const list=accounts.filter(a=>String(a.code).includes($("q").value.trim()));
+  base();
+  accounts=all;
+  const me=firebase.auth().currentUser,mine=myName();
+  $("list").querySelectorAll("article").forEach((card,i)=>{
+    const a=list[i];
+    if(me&&a.uid===me.uid&&mine&&a.user!==mine&&!tried.has(a.id+mine)){
+      tried.add(a.id+mine);
+      db.collection("accounts").doc(a.id).update({user:mine}).catch(e=>console.log(e.code));
+    }
+    if(!a.user)return;
+    const line=make("div","","display:flex;justify-content:space-between;align-items:center;gap:8px");
+    const name=make("button","@"+a.user,"width:auto;margin:0;padding:0;border:0;background:none;color:var(--mute);font-weight:400;font-size:.85rem;direction:ltr");
+    name.onclick=()=>open(a.uid,a.user);
+    card.prepend(line);
+    line.append(card.querySelector("h2"),name);
+  });
+  if(seller){
+    const back=make("button","كل الحسابات","");
+    back.onclick=()=>{seller=null;show()};
+    $("list").prepend(make("h2","حسابات @"+seller.user,""),back);
+  }
+};
+async function open(uid,user){
+  try{
+    const q=await db.collection("accounts").where("uid","==",uid).get();
+    rows=q.docs.map(d=>({...d.data(),id:d.id})).filter(a=>!a.sold);
+    seller={uid,user};$("q").value="";show();scrollTo(0,0);
+  }catch(e){$("msg").textContent="التحميل منجحش. ("+e.code+")"}
+}
+go=function(v){seller=null;baseGo(v);if(v==="buy")show()};
+$("q").oninput=()=>show();
+show();
+})();
+  </script>
 </body>
 </html>
