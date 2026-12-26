@@ -59,11 +59,12 @@ footer{text-align:center;font-size:.8rem;color:var(--mute);padding:20px}
 <input id="gid" inputmode="numeric" pattern="[0-9]+" required placeholder="ID الحساب">
 <label for="ph">صور الحساب</label>
 <input id="ph" type="file" accept="image/*" multiple required>
+<p>لحد 3 صور. متكتبش ولا تصوّر الإيميل أو الباسورد.</p>
 <input id="lv" type="number" min="1" required placeholder="لفل الحساب">
 <textarea id="nt" rows="3" placeholder="ملاحظات (اختياري)"></textarea>
 <input id="pr" type="number" min="1" required placeholder="سعر البيع بالجنيه">
-<p>بعد ما واتساب يفتح، ارفق الصور في الشات.</p>
-<button class="big">ابعت على واتساب</button>
+<p>الإعلان هيظهر لكل المشترين المسجلين.</p>
+<button class="big" id="pub">انشر الحساب للبيع</button>
 </form>
 
 <div id="buy" hidden>
@@ -72,32 +73,59 @@ footer{text-align:center;font-size:.8rem;color:var(--mute);padding:20px}
 <div id="list"></div>
 </div>
 <p id="msg" role="status"></p>
+<a id="tell" target="_blank" hidden>ابعت كود إعلانك على واتساب</a>
 <footer>TrustVault متجر مستقل وغير تابع لشركة Garena.<br>بيع الحسابات مخالف لشروط اللعبة وممكن الحساب يتقفل.</footer>
 </main>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
 const WHATSAPP="201556091015";
-const accounts=[
-  {code:"13892",gid:"123456789",level:65,skins:"40 سكين + 3 أسلحة متطورة",price:900,sold:false},
-  {code:"27415",gid:"234567891",level:48,skins:"18 سكين",price:350,sold:false},
-  {code:"58064",gid:"345678912",level:72,skins:"90 سكين + إيموتات نادرة",price:2200,sold:true}
-];
+let accounts=[],db,stop;
 const $=id=>document.getElementById(id);
 const wa=t=>"https://wa.me/"+WHATSAPP+"?text="+encodeURIComponent(t);
-function go(v){$("msg").textContent="";for(const id of ["auth","home","buy","sell"]) $(id).hidden=id!==v;scrollTo(0,0);}
+function go(v){$("msg").textContent="";$("tell").hidden=true;for(const id of ["auth","home","buy","sell"]) $(id).hidden=id!==v;scrollTo(0,0);}
+const esc=t=>String(t??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
 function show(){
-  $("list").innerHTML=accounts.filter(a=>a.code.includes($("q").value.trim())).map(a=>`<article class="${a.sold?"sold":""}">
-  <h2>حساب #${a.code}</h2>
-  <p>ID: ${a.gid}<br>المستوى ${a.level}<br>${a.skins}</p>
-  <h2>${a.price} ج.م</h2>
-  <a target="_blank" href="${wa("عايز أسأل عن الحساب #"+a.code+" ID: "+a.gid)}">${a.sold?"اتباع":"اسأل على واتساب"}</a></article>`).join("")||"<p>مفيش حساب بالكود ده.</p>";
+  const me=firebase.apps.length&&firebase.auth().currentUser;
+  $("list").innerHTML=accounts.filter(a=>String(a.code).includes($("q").value.trim())).map(a=>`<article class="${a.sold?"sold":""}">
+  <h2>حساب #${esc(a.code)}</h2>
+  ${(a.imgs||[]).filter(i=>String(i).startsWith("data:image/jpeg;base64,")).map(i=>`<img src="${esc(i)}" alt="صورة الحساب" style="width:100%;border-radius:10px">`).join("")}
+  <p>ID: ${esc(a.gid)}<br>المستوى ${esc(a.level)}<br>${esc(a.notes)}</p>
+  <h2>${esc(a.price)} ج.م</h2>
+  <a target="_blank" href="${wa("عايز أسأل عن الحساب #"+a.code+" ID: "+a.gid)}">${a.sold?"اتباع":"اسأل على واتساب"}</a>
+  ${me&&me.uid===a.uid?`<button type="button" data-del="${esc(a.id)}">امسح إعلاني</button>`:""}</article>`).join("")||"<p>مفيش حسابات معروضة.</p>";
 }
 $("q").oninput=show;
 show();
-$("sell").onsubmit=e=>{
+function shrink(file){
+  return new Promise((ok,no)=>{
+    const i=new Image();
+    i.onload=()=>{
+      const k=Math.min(1,700/Math.max(i.width,i.height)),c=document.createElement("canvas");
+      c.width=i.width*k;c.height=i.height*k;
+      c.getContext("2d").drawImage(i,0,0,c.width,c.height);
+      URL.revokeObjectURL(i.src);ok(c.toDataURL("image/jpeg",0.6));
+    };
+    i.onerror=no;i.src=URL.createObjectURL(file);
+  });
+}
+$("sell").onsubmit=async e=>{
   e.preventDefault();
-  window.open(wa("عايز أبيع حساب\nID: "+$("gid").value+"\nاللفل: "+$("lv").value+"\nملاحظات: "+$("nt").value+"\nالسعر: "+$("pr").value+" ج.م"),"_blank");
+  $("pub").disabled=true;$("msg").textContent="جاري النشر...";
+  try{
+    const imgs=await Promise.all([...$("ph").files].slice(0,3).map(shrink));
+    const code=String(Math.floor(10000+Math.random()*90000));
+    await db.collection("accounts").add({code,gid:$("gid").value,level:+$("lv").value,notes:$("nt").value.slice(0,500),price:+$("pr").value,imgs,sold:false,uid:auth.currentUser.uid,at:firebase.firestore.FieldValue.serverTimestamp()});
+    $("sell").reset();go("buy");
+    $("msg").textContent="إعلانك اتنشر بالكود #"+code;
+    $("tell").href=wa("نشرت حساب للبيع، الكود #"+code);$("tell").hidden=false;
+  }catch(err){$("msg").textContent="النشر منجحش. ("+(err.code||"صورة غير مدعومة")+")";}
+  $("pub").disabled=false;
+};
+$("list").onclick=e=>{
+  const id=e.target.dataset.del;
+  if(id&&confirm("تمسح الإعلان؟")) db.collection("accounts").doc(id).delete().catch(()=>$("msg").textContent="المسح منجحش.");
 };
 firebase.initializeApp({
   apiKey:"AIzaSyD8c7Wsi0G_WxPnXxxo6mfFJsEWnTSKyv8",
@@ -107,11 +135,17 @@ firebase.initializeApp({
 });
 const auth=firebase.auth();
 auth.languageCode="ar";
+db=firebase.firestore();
 auth.onAuthStateChanged(u=>{
   go(u&&u.emailVerified?"home":"auth");
+  if(stop){stop();stop=null;}
+  accounts=[];show();
+  if(u&&u.emailVerified) stop=db.collection("accounts").orderBy("at","desc").limit(30).onSnapshot(
+    q=>{accounts=q.docs.map(d=>({...d.data(),id:d.id}));show();},
+    err=>$("msg").textContent="تحميل الحسابات منجحش. ("+err.code+")");
   if(u) $("hello").textContent="أهلاً "+(u.displayName||"")+" 👋";
 });
-$("google").onclick=()=>auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()).catch(e=>$("msg").textContent="الدخول منجحش، افتح الموقع من Chrome. ("+e.code+")");
+$("google").onclick=()=>auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()).catch(e=>$("msg").textContent="الدخول منجحش، افتح الموقع من Chrome. (\"+e.code+\")");
 $("out").onclick=()=>auth.signOut();
 </script>
 </body>
