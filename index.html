@@ -1539,5 +1539,65 @@ new MutationObserver(()=>{
 }).observe(panel,{childList:true,subtree:true});
 })();
 </script>
-</body>
-</html>
+<script>
+(()=>{
+let admin=false;
+const TS=()=>firebase.firestore.FieldValue.serverTimestamp();
+const col=c=>db.collection(c);
+const add=(tag,parent,text)=>{const e=document.createElement(tag);e.textContent=text||"";if(tag==="button")e.type="button";parent.append(e);return e};
+const fail=e=>$("msg").textContent="منجحش ("+(e.code||e.message)+")";
+
+const m=document.createElement("link");m.rel="manifest";m.href="manifest.json";document.head.append(m);
+
+const phone=document.createElement("input");
+phone.type="tel";phone.required=true;phone.pattern="01[0-9]{9}";phone.maxLength=11;
+phone.placeholder="رقم تليفونك (مش هيظهر للمشتري)";
+$("pub").before(phone);
+$("sell").onsubmit=async e=>{
+  e.preventDefault();
+  $("pub").disabled=true;$("msg").textContent="جاري الإرسال...";
+  try{
+    const u=auth.currentUser;
+    const imgs=await Promise.all([...$("ph").files].slice(0,3).map(shrink));
+    const code=String(Math.floor(10000+Math.random()*90000));
+    const ref=col("pending").doc(),batch=db.batch();
+    batch.set(ref,{code,gid:$("gid").value,level:+$("lv").value,notes:$("nt").value.slice(0,500),price:+$("pr").value,imgs,sold:false,uid:u.uid,at:TS()});
+    batch.set(col("phones").doc(ref.id),{uid:u.uid,phone:phone.value});
+    await batch.commit();
+    $("sell").reset();go("home");
+    $("msg").textContent="إعلانك #"+code+" وصل، وهيظهر بعد المراجعة.";
+  }catch(err){fail(err)}
+  $("pub").disabled=false;
+};
+
+const view=add("div",document.querySelector("main"));view.hidden=true;$("msg").before(view);
+const mine=add("button",$("home"),"📦 طلبات الشحن بتاعتي");
+const review=add("button",$("home"),"⏳ مراجعة وشحن (أدمن)");
+mine.hidden=review.hidden=true;
+const prev=go;
+go=v=>{view.hidden=true;prev(v)};
+function openView(){
+  $("home").hidden=true;view.hidden=false;view.textContent="";scrollTo(0,0);
+  add("button",view,"رجوع").onclick=()=>go("home");
+}
+const card=()=>{const d=add("div",view);d.className="box";return d};
+const list=o=>o.items.map(i=>i.name+" × "+i.qty).join("، ")+" | "+o.total+" ج.م";
+
+mine.onclick=async()=>{
+  openView();
+  try{
+    const q=await col("orders").where("uid","==",auth.currentUser.uid).get();
+    if(q.empty)add("p",view,"لسه مفيش طلبات.");
+    q.docs.map(d=>d.data()).sort((a,b)=>(b.at?.seconds||0)-(a.at?.seconds||0)).forEach(o=>{
+      const d=card();add("p",d,list(o));
+      add("h2",d,o.shipped?"✅ اتشحن":o.status==="paid"?"💳 اتدفع، جاري الشحن":o.status==="cancelled"?"❌ اتلغى":"⏳ مستني تأكيد الدفع");
+    });
+  }catch(e){fail(e)}
+};
+
+async function phoneOf(id){
+  const d=await col("phones").doc(id).get();
+  return d.exists?d.data().phone:"مش متسجل";
+}
+async function queue(){
+  open
