@@ -236,14 +236,14 @@ $("bInfo").onclick=()=>{
     "Payments are made in Egyptian pounds only (inside Egypt). Dollars are used only for purchases between countries.",
     "No bargaining on the price, because the seller has set it carefully.",
     "The seller may not contact the buyer for any reason. All contact goes through the Trust Vault team to avoid fraud or theft.",
-    "The site takes 0.05 of the sale price, with a maximum of 200 EGP and a minimum of 10 EGP, as the fee for selling and buying safely and accurately."
+    "The site takes 0.12 of the sale price, with a maximum of 275 EGP and a minimum of 105 EGP, as the fee for selling and buying safely and accurately."
   ]:[
     "للتأكد من بيانات الحساب المرفق صورة على الموقع قبل عمليات الشراء، يدخل فريق عمل الموقع إلى حساب البائع عن طريق (ربط ثانوي) ويتم تصوير الحساب وإرسال الصور للمشتري للتأكد بأن بيانات الحساب صحيحة وبأن لا يوجد ربط استعادة بالحساب.",
     "قبل إرسال التحويل من المشتري إلى فريق عمل الموقع، يتأكد فريق العمل عن طريق البائع بأن الحساب لا يحتوي على ربط استعادة أو أي ربط ثانوي (الربط الأساسي فقط).",
     "يتم تحويل المبالغ بعملة الجنيه المصري فقط (داخل مصر). ولا يستخدم الدولار إلا في حالة شراء الحسابات عبر الدول.",
     "لا يوجد أي فصال في مبلغ الحساب، لأن البائع قد وضع السعر المقدر من رأيه للحساب بكل تأني.",
     "لا يمكن للبائع التواصل مع المشتري تحت أي سبب، وإنما التواصل يتم عن طريق فريق عمل Trust Vault لتفادي أي عملية نصب أو سرقة.",
-    "يأخذ الموقع نسبة تعادل 0.05 من ثمن سعر بيع الحساب، وبحد أقصى 200 ج.م وبحد أدنى 10 ج.م، وتعد هذه النسبة ثمناً لخدمة بيع وشراء الحساب بكل أمان وبأعلى مقاييس الدقة."
+    "يأخذ الموقع نسبة تعادل 0.12 من ثمن سعر بيع الحساب، وبحد أقصى 275 ج.م وبحد أدنى 105 ج.م، وتعد هذه النسبة ثمناً لخدمة بيع وشراء الحساب بكل أمان وبأعلى مقاييس الدقة."
   ]);
   box(L("خطوات بيع أو شراء حساب على موقع Trust Vault","How to buy or sell on Trust Vault"),lang==="en"?[
     "The buyer transfers the agreed amount to the Trust Vault team.",
@@ -1186,7 +1186,7 @@ async function render(){
     const sold=A.filter(a=>a.sold&&(!period||ms(a.soldAt)>=from));
     const fee=sold.reduce((t,a)=>{
       const price=a.offer&&a.offer.end>(ms(a.soldAt)||now)?a.price*(100-a.offer.pct)/100:a.price;
-      return t+Math.min(200,Math.max(10,Math.round(price*.05)));
+      return t+Math.min(275,Math.max(105,Math.round(price*.12)));
     },0);
     const sellers=new Set(A.map(a=>a.uid)).size;
     const buyers=new Set([...O.filter(x=>x.status==="paid").map(x=>x.uid),...A.filter(a=>a.sold&&a.buyer).map(a=>a.buyer)]).size;
