@@ -1708,3 +1708,95 @@ auth.onAuthStateChanged(u=>{if(!u){key="";window.uname=""}});
 </script>
 </body>
 </html>
+<script>
+(()=>{
+const mk=(tag,parent,text,css)=>{const e=document.createElement(tag);e.textContent=text||"";if(css)e.style.cssText=css;if(tag==="button")e.type="button";parent.append(e);return e};
+const bell=mk("button",document.body,"🔔","position:absolute;top:10px;right:10px;width:auto;margin:0;padding:6px 12px;z-index:4");
+const badge=mk("span",bell,"","position:absolute;top:-6px;left:-6px;min-width:20px;border-radius:10px;background:#e53935;color:#fff;font-size:.75rem");
+const box=mk("div",document.body,"","position:fixed;top:60px;right:10px;left:10px;max-width:420px;margin:auto;max-height:65vh;overflow-y:auto;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:10px;z-index:8");
+bell.hidden=box.hidden=true;
+let groups={},stops=[],seen=new Set(),admin=false,me="";
+const items=()=>Object.values(groups).flat().sort((a,b)=>b.at-a.at);
+const save=()=>{try{localStorage.setItem("seen:"+me,JSON.stringify([...seen]))}catch(e){}};
+const sec=t=>t&&t.seconds||0;
+function draw(){
+  const list=items(),n=list.filter(x=>!seen.has(x.key)).length;
+  badge.textContent=n;badge.hidden=!n;
+  box.textContent="";
+  mk("button",box,"✓ قراءة الكل").onclick=()=>{list.forEach(x=>seen.add(x.key));save();draw()};
+  if(!list.length)mk("p",box,"مفيش إشعارات.");
+  list.forEach(x=>{
+    const b=mk("button",box,x.text,"text-align:start;font-weight:"+(seen.has(x.key)?400:900));
+    b.onclick=()=>{seen.add(x.key);save();box.hidden=true;draw();x.open()};
+  });
+}
+bell.onclick=()=>{box.hidden=!box.hidden};
+function homeButton(start){
+  go("home");
+  const b=[...$("home").querySelectorAll("button")].find(x=>x.textContent.startsWith(start));
+  if(b)b.click();
+}
+function listing(code){go("buy");$("q").value=code;show()}
+function watch(name,query,map){
+  stops.push(query.onSnapshot(q=>{groups[name]=q.docs.flatMap(d=>map(d.data(),d.id));draw()},e=>console.log(name,e.code)));
+}
+const note=(a,id)=>[{key:"n"+id,at:sec(a.at),
+  text:a.type==="rej"?"❌ إعلانك #"+a.code+" اترفض. السبب: "+a.reason
+    :a.to==="admin"?"💬 @"+a.user+" سأل على الحساب #"+a.code
+    :"💬 فيه حد سأل على حسابك #"+a.code,
+  open:()=>a.type==="rej"?go("sell"):listing(a.code)}];
+auth.onAuthStateChanged(async u=>{
+  stops.forEach(f=>f());stops=[];groups={};admin=false;
+  bell.hidden=!u;box.hidden=true;
+  if(!u)return;
+  me=u.uid;
+  try{seen=new Set(JSON.parse(localStorage.getItem("seen:"+me))||[])}catch(e){seen=new Set()}
+  try{admin=(await db.collection("admins").doc(me).get()).exists}catch(e){}
+  if(auth.currentUser!==u)return;
+  draw();
+  const col=c=>db.collection(c);
+  watch("mine",col("notes").where("to","==",me),note);
+  watch("orders",col("orders").where("uid","==",me),(o,id)=>[{key:"o"+id+o.status+!!o.shipped,at:sec(o.paidAt||o.at),
+    text:o.shipped?"✅ طلب الشحن بتاعك اتشحن":o.status==="paid"?"💳 دفعك اتأكد، جاري الشحن":o.status==="cancelled"?"❌ طلب الشحن اتلغى":"⏳ طلب شحنك اتسجل، مستني تأكيد الدفع",
+    open:()=>homeButton("📦")}]);
+  watch("acc",col("accounts").where("uid","==",me),(a,id)=>{
+    const step=a.track&&a.track.step||0;
+    const stage=["✅ إعلانك اتقبل واتنشر","💰 استلمنا فلوس حسابك","🔍 بنفحص حسابك","🤝 تم تسليم حسابك"][step];
+    return [{key:"a"+id+step,at:sec(a.soldAt||a.at),text:stage+" #"+a.code,open:()=>listing(a.code)}];
+  });
+  if(!admin)return;
+  watch("admin",col("notes").where("to","==","admin"),note);
+  watch("pend",col("pending"),(a,id)=>[{key:"p"+id,at:sec(a.at),text:"🆕 "+(a.user?"@"+a.user:"عميل")+" عايز يعرض حساب #"+a.code,open:()=>homeButton("⏳")}]);
+  watch("new",col("orders").where("status","==","new"),(o,id)=>[{key:"q"+id,at:sec(o.at),text:"🧾 طلب شحن جديد: "+o.total+" ج.م",open:()=>homeButton("📊")}]);
+  watch("rev",col("reviews").where("ok","==",false),(r,id)=>[{key:"r"+id+sec(r.at),at:sec(r.at),text:"⭐ رأي مستني موافقتك من "+r.name,open:()=>{
+    $("bSet").click();
+    setTimeout(()=>{const b=[...$("panel").querySelectorAll("button")].find(x=>x.textContent.startsWith("⭐"));if(b)b.click()},100);
+  }}]);
+});
+document.addEventListener("click",e=>{
+  const card=e.target.closest("#list article"),u=auth.currentUser;
+  if(!u||!card||!e.target.closest('a[href*="wa.me"]'))return;
+  const m=card.textContent.match(/#(\d{5})/),a=m&&accounts.find(x=>String(x.code)===m[1]);
+  if(!a||a.uid===u.uid)return;
+  const base={type:"ask",code:a.code,from:u.uid,at:firebase.firestore.FieldValue.serverTimestamp()};
+  const id=a.id+"_"+u.uid;
+  db.collection("notes").doc(id+"_s").set({...base,to:a.uid}).catch(()=>{});
+  db.collection("notes").doc(id+"_a").set({...base,to:"admin",user:window.uname||u.displayName||"عميل"}).catch(()=>{});
+},true);
+new MutationObserver(()=>{
+  document.querySelectorAll("main button").forEach(b=>{
+    if(b.textContent!=="❌ ارفض وامسح"||b.dataset.n)return;
+    b.dataset.n=1;
+    const old=b.onclick,m=b.parentElement.textContent.match(/#(\d{5})/);
+    b.onclick=async()=>{
+      const find=()=>db.collection("pending").where("code","==",m[1]).get();
+      const before=(await find()).docs[0];
+      await old();
+      if(!before||!(await find()).empty)return;
+      const reason=prompt("سبب الرفض؟")||"من غير سبب";
+      db.collection("notes").add({type:"rej",to:before.data().uid,code:m[1],reason,at:firebase.firestore.FieldValue.serverTimestamp()}).catch(x=>$("msg").textContent="الإشعار متبعتش ("+x.code+")");
+    };
+  });
+}).observe(document.querySelector("main"),{childList:true,subtree:true});
+})();
+    </script>
