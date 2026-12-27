@@ -1523,5 +1523,21 @@ src.onload=()=>{
 src.src=logo.getAttribute("src");
 })();
 </script>
+<script>
+(()=>{
+const footer=$("about"),panel=$("panel");
+const parts=[...footer.querySelectorAll("details")];
+footer.remove();
+new MutationObserver(()=>{
+  const info=[...panel.querySelectorAll("summary")].some(s=>/شروط بيع|selling terms/.test(s.textContent));
+  if(!info||panel.querySelector("[data-about]"))return;
+  parts.forEach(d=>{
+    const copy=d.cloneNode(true);
+    copy.className="";copy.open=false;copy.dataset.about=1;
+    panel.append(copy);
+  });
+}).observe(panel,{childList:true,subtree:true});
+})();
+</script>
 </body>
 </html>
