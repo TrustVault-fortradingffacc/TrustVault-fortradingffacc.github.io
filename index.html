@@ -1501,5 +1501,27 @@ new MutationObserver(()=>{
 }).observe(panel,{childList:true,subtree:true});
 })();
 </script>
+<script>
+(()=>{
+const logo=document.querySelector(".brand img");
+const src=new Image();
+src.onload=()=>{
+  const c=document.createElement("canvas");
+  c.width=c.height=660;
+  const x=c.getContext("2d");
+  x.drawImage(src,0,0,660,660);
+  const data=x.getImageData(0,0,660,660),p=data.data;
+  for(let i=0;i<p.length;i+=4){
+    const m=Math.max(p[i],p[i+1],p[i+2]);
+    if(m<24){p[i+3]=0;continue}
+    for(let j=0;j<3;j++)p[i+j]=p[i+j]*255/m;
+    p[i+3]=m;
+  }
+  x.putImageData(data,0,0);
+  logo.src=c.toDataURL("image/png");
+};
+src.src=logo.getAttribute("src");
+})();
+</script>
 </body>
 </html>
