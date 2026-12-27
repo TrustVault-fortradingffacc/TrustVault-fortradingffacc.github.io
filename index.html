@@ -1208,5 +1208,135 @@ auth.onAuthStateChanged(async u=>{
 });
 })();
 </script>
+<script>
+(()=>{
+const panel=$("panel"),TS=()=>firebase.firestore.FieldValue.serverTimestamp();
+let favs=new Set(),admin=false,stops=[];
+const add=(tag,parent,text,css)=>{
+  const e=document.createElement(tag);e.textContent=text||"";
+  if(css)e.style.cssText=css;
+  if(tag==="button")e.type="button";
+  parent.append(e);return e;
+};
+function head(){
+  panel.textContent="";
+  add("button",panel,"✕").onclick=()=>panel.hidden=$("shade").hidden=true;
+  add("button",panel,"← رجوع").onclick=()=>$("bSet").click();
+}
+
+async function toggle(code){
+  const had=favs.has(code);
+  had?favs.delete(code):favs.add(code);
+  paintHearts();
+  try{await db.collection("favs").doc(auth.currentUser.uid).set({codes:[...favs]})}
+  catch(e){had?favs.add(code):favs.delete(code);paintHearts();$("msg").textContent="المفضلة متحفظتش ("+e.code+")"}
+}
+function paintHearts(){
+  $("list").querySelectorAll("[data-fav]").forEach(b=>b.textContent=favs.has(b.dataset.fav)?"❤️":"🤍");
+}
+const base=show;
+show=function(){
+  base();
+  $("list").querySelectorAll("article").forEach(card=>{
+    const img=card.querySelector("img"),m=card.textContent.match(/#(\d{5})/);
+    if(!img||!m)return;
+    const wrap=add("div",card,"","position:relative");
+    img.before(wrap);wrap.append(img);
+    const b=add("button",wrap,"","position:absolute;top:8px;left:8px;width:44px;height:44px;margin:0;padding:0;border-radius:50%;background:#000a;font-size:1.3rem");
+    b.dataset.fav=m[1];b.onclick=()=>toggle(m[1]);
+  });
+  paintHearts();
+};
+
+async function favList(){
+  head();add("h3",panel,"❤️ المفضلة");
+  if(!favs.size){add("p",panel,"لسه مفيش حسابات في المفضلة.");return}
+  for(const code of favs){
+    const box=add("div",panel,"","border:1px solid var(--line);border-radius:12px;padding:8px;margin-bottom:10px");
+    try{
+      const d=(await db.collection("accounts").where("code","==",code).get()).docs[0];
+      add("p",box,"#"+code);
+      if(d){
+        const a=d.data();
+        if(String((a.imgs||[])[0]).startsWith("data:image/jpeg;base64,"))add("img",box,"","width:100%;border-radius:8px").src=a.imgs[0];
+        const on=a.offer&&a.offer.end>Date.now();
+        add("p",box,"المستوى "+a.level+" | "+(on?Math.round(a.price*(100-a.offer.pct)/100)+" ج.م (خصم "+a.offer.pct+"%)":a.price+" ج.م"));
+        if(a.sold||a.reserved)add("p",box,a.sold?"اتباع":"🔒 محجوز");
+        else{const l=add("a",box,"اسأل على واتساب");l.href=wa("عايز أسأل عن الحساب #"+code+" ID: "+a.gid);l.target="_blank"}
+      }else add("p",box,"الإعلان اتمسح.");
+      add("button",box,"💔 شيل من المفضلة").onclick=async()=>{await toggle(code);box.remove()};
+    }catch(e){add("p",box,"التحميل منجحش")}
+  }
+}
+
+async function reviews(){
+  head();add("h3",panel,"⭐ آراء العملاء");
+  const u=auth.currentUser,col=db.collection("reviews");
+  try{
+    const q=await (admin?col:col.where("ok","==",true)).get();
+    const rows=q.docs.map(d=>({...d.data(),ref:d.ref})).sort((a,b)=>a.ok-b.ok);
+    if(!rows.length)add("p",panel,"لسه مفيش آراء.");
+    rows.forEach(r=>{
+      const box=add("div",panel,"","border-top:1px solid var(--line);padding-top:8px");
+      add("p",box,"⭐".repeat(r.stars)+" "+r.name+(r.ok?"":" (مستني موافقتك)"));
+      add("p",box,r.text);
+      if(!admin)return;
+      if(!r.ok)add("button",box,"✅ وافق").onclick=async()=>{await r.ref.update({ok:true});reviews()};
+      add("button",box,"🗑️ امسح").onclick=async()=>{if(confirm("تمسح الرأي؟")){await r.ref.delete();reviews()}};
+    });
+  }catch(e){add("p",panel,"تحميل الآراء منجحش ("+e.code+")")}
+  add("h3",panel,"اشتريت مننا؟ قول رأيك");
+  const stars=add("select",panel,"","width:100%;padding:10px;margin-bottom:8px;border-radius:12px;background:var(--card);color:var(--ink);font:inherit");
+  for(let n=5;n>=1;n--)add("option",stars,"⭐".repeat(n)).value=n;
+  const text=add("textarea",panel);text.maxLength=300;text.placeholder="تجربتك كانت إزاي؟";
+  const send=add("button",panel,"إرسال"),note=add("p",panel);
+  send.onclick=async()=>{
+    if(!text.value.trim()){note.textContent="اكتب رأيك الأول.";return}
+    send.disabled=true;
+    try{
+      await col.doc(u.uid).set({uid:u.uid,name:(u.displayName||"عميل").split(" ")[0],stars:+stars.value,text:text.value.trim(),ok:false,at:TS()});
+      note.textContent="وصلنا، هيظهر بعد المراجعة.";
+    }catch(e){note.textContent="الإرسال منجحش ("+e.code+")";send.disabled=false}
+  };
+}
+
+new MutationObserver(()=>{
+  const out=[...panel.querySelectorAll("button")].find(b=>b.textContent.startsWith("🚪"));
+  if(out&&auth.currentUser&&!panel.querySelector("[data-x]")){
+    for(const [t,fn] of [["❤️ المفضلة",favList],["⭐ آراء العملاء",reviews]]){
+      const b=add("button",panel,t);b.dataset.x=1;b.onclick=fn;out.before(b);
+    }
+  }
+  const info=[...panel.querySelectorAll("summary")].some(s=>/شروط بيع|selling terms/.test(s.textContent));
+  if(info&&!panel.querySelector("[data-policy]")){
+    const d=add("details",panel);d.dataset.policy=1;
+    add("summary",d,"سياسة التسليم واسترجاع الفلوس");
+    add("p",d,"بعد ما المشتري يحوّل الفلوس، بيستلم الحساب خلال 3 أيام، ولو مستلمهوش خلال المدة دي فلوسه بترجعله.");
+    add("p",d,"ضمان 7 أيام: لو الحساب اتسحب من المشتري خلال 7 أيام من استلامه، فلوسه بترجعله بشرط إن السبب خطأ من فريق الموقع وقت استلام الحساب من البائع، زي إن الفريق ما اتأكدش إن البائع مش هيقدر يوصل للحساب تاني، أو نسي ربط لسه موجود معاه.");
+  }
+}).observe(panel,{childList:true,subtree:true});
+
+auth.onAuthStateChanged(async u=>{
+  stops.forEach(f=>f());stops=[];admin=false;favs=new Set();
+  if(!u){show();return}
+  try{favs=new Set((await db.collection("favs").doc(u.uid).get()).data()?.codes||[])}catch(e){}
+  show();
+  try{admin=(await db.collection("admins").doc(u.uid).get()).exists}catch(e){}
+  if(!admin)return;
+  const n={orders:0,reviews:0};
+  const badge=()=>{
+    const b=[...$("home").querySelectorAll("button")].find(x=>x.textContent.startsWith("📊"));
+    const t=n.orders+n.reviews;
+    if(b)b.textContent="📊 لوحة الأدمن"+(t?" 🔔 "+t:"");
+  };
+  const watch=(c,f,v,label)=>stops.push(db.collection(c).where(f,"==",v).onSnapshot(q=>{
+    if(q.size>n[c])$("msg").textContent="🔔 "+label+": "+q.size;
+    n[c]=q.size;badge();
+  },()=>{}));
+  watch("orders","status","new","طلبات مستنية");
+  watch("reviews","ok",false,"آراء مستنية موافقتك (من Settings)");
+});
+})();
+</script>
 </body>
 </html>
