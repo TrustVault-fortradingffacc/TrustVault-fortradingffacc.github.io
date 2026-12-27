@@ -170,10 +170,10 @@ const auth=firebase.auth();
 auth.languageCode="ar";
 db=firebase.firestore();
 auth.onAuthStateChanged(u=>{
-  go(u&&u.emailVerified?"home":"auth");
+  go(u?"home":"auth");
   if(stop){stop();stop=null;}
   accounts=[];show();
-  if(u&&u.emailVerified) stop=db.collection("accounts").orderBy("at","desc").limit(30).onSnapshot(
+  if(u) stop=db.collection("accounts").orderBy("at","desc").limit(30).onSnapshot(
     q=>{accounts=q.docs.map(d=>({...d.data(),id:d.id}));show();},
     err=>$("msg").textContent="تحميل الحسابات منجحش. ("+err.code+")");
   if(u) $("hello").textContent="أهلاً "+(u.displayName||"")+" 👋";
@@ -219,9 +219,6 @@ $("shade").onclick=close;
 function settings(){
   open();const u=auth.currentUser;
   if(u)el("button","👤 "+L("حسابي","My account"),mine);
-  if(u&&u.providerData.some(p=>p.providerId==="google.com"))el("button","🔑 "+L("تعديل اسم المستخدم أو الباسورد","Edit username or password"),()=>{
-    open();el("button","← "+L("رجوع","Back"),settings);accountForm(el("div",""),L);
-  });
   link("🛠️ "+L("إبلاغ عن مشكلة","Report a problem"),"عندي مشكلة: ");
   link("💡 "+L("اقتراحات للتحسين","Suggestions"),"عندي اقتراح: ");
   el("h3",L("اللغة","Language"));
@@ -363,82 +360,11 @@ panel.addEventListener("click",e=>{
 },true);
 })();
 </script>
-<script>
-(()=>{
-const DOMAIN="@users.trustvault.invalid";
-const make=(tag,text,parent,type)=>{const e=document.createElement(tag);e.textContent=text;if(type)e.type=type;parent.append(e);return e};
-const input=(ph,type,parent)=>{const i=make("input","",parent,type);i.placeholder=ph;i.autocapitalize="off";return i};
-const has=(u,id)=>u.providerData.some(p=>p.providerId===id);
-const login=document.createElement("div");
-$("google").before(login);
-const name=input("اليوزر أو الإيميل","text",login),pass=input("الباسورد","password",login);
-const enter=make("button","دخول",login,"button");enter.className="big";
-make("p","أول مرة؟ سجّل بجوجل، وبعدها اعمل يوزر وباسورد.",login);
-enter.onclick=async()=>{
-  try{await auth.signInWithEmailAndPassword((v=>v.includes("@")?v:v+DOMAIN)(name.value.trim().toLowerCase()),pass.value);pass.value="";$("msg").textContent=""}
-  catch(e){$("msg").textContent="اليوزر أو الباسورد غلط."}
-};
-window.accountForm=function draw(box,L,done){
-  box.textContent="";
-  const u=auth.currentUser,old=u.providerData.find(p=>p.providerId==="password");
-  const current=old?old.email.replace(DOMAIN,""):"";
-  make("p",old?L("يوزرك: ","Your username: ")+current:L("اعمل يوزر وباسورد للدخول بعد كده","Create a username and password"),box);
-  const cur=old?input(L("الباسورد الحالي","Current password"),"password",box):null;
-  const user=input(old?L("يوزر جديد (اختياري)","New username (optional)"):L("يوزر (إنجليزي وأرقام و _ من 3 لـ 20)","Username (3-20: a-z, 0-9, _)"),"text",box);
-  const pw=input(old?L("باسورد جديد (اختياري)","New password (optional)"):L("باسورد (8 حروف على الأقل)","Password (8+ characters)"),"password",box);
-  const save=make("button",L("حفظ","Save"),box,"button");
-  const msg=make("p",done||"",box);
-  const cred=(n,p)=>firebase.auth.EmailAuthProvider.credential(n+DOMAIN,p);
-  save.onclick=async()=>{
-    const n=user.value.trim().toLowerCase(),p=pw.value,rename=n&&n!==current;
-    const fail=t=>{msg.textContent=t;save.disabled=false};
-    if(old&&!cur.value)return fail(L("اكتب الباسورد الحالي.","Enter your current password."));
-    if(old&&!rename&&!p)return fail(L("اكتب يوزر أو باسورد جديد.","Enter a new username or password."));
-    if((!old||rename)&&!/^[a-z0-9_]{3,20}$/.test(n))return fail(L("اليوزر لازم إنجليزي أو أرقام أو _ من 3 لـ 20.","Username: 3-20 of a-z, 0-9, _."));
-    if((!old||p)&&p.length<8)return fail(L("الباسورد 8 حروف على الأقل.","Password needs 8+ characters."));
-    save.disabled=true;
-    try{
-      if(!old)await u.linkWithCredential(cred(n,p));
-      else{
-        await u.reauthenticateWithCredential(cred(current,cur.value));
-        if(!rename)await u.updatePassword(p);
-        else{
-          await u.unlink("password");
-          try{await u.linkWithCredential(cred(n,p||cur.value))}
-          catch(e){await u.linkWithCredential(cred(current,cur.value));throw e}
-        }
-      }
-      await u.getIdToken(true);
-      draw(box,L,L("تم الحفظ.","Saved."));
-    }catch(e){
-      fail(e.code==="auth/email-already-in-use"?L("اليوزر ده متاخد، اختار غيره.","That username is taken."):
-        e.code==="auth/wrong-password"||e.code==="auth/invalid-credential"?L("الباسورد الحالي غلط.","Current password is wrong."):
-        e.code==="auth/requires-recent-login"?L("اخرج وادخل بجوجل تاني وبعدين جرّب.","Sign in with Google again, then retry."):
-        L("الحفظ منجحش (","Save failed (")+e.code+")");
-    }
-  };
-};
-auth.onAuthStateChanged(u=>{
-  if(!u||!has(u,"google.com"))return;
-  if(!u.emailVerified){
-    go("home");
-    if(stop)stop();
-    stop=db.collection("accounts").orderBy("at","desc").limit(30).onSnapshot(
-      q=>{accounts=q.docs.map(d=>({...d.data(),id:d.id}));show()},
-      err=>$("msg").textContent="تحميل الحسابات منجحش. ("+err.code+")");
-  }
-});
-})();
-</script>
   <script>
 (()=>{
 const base=show,baseGo=go,tried=new Set();
 let seller=null,rows=[];
-const myName=()=>{
-  const u=firebase.auth().currentUser;
-  const p=u&&u.providerData.find(x=>x.providerId==="password");
-  return p?(p.email.endsWith("@users.trustvault.invalid")?p.email.split("@")[0]:u.displayName||""):"";
-};
+const myName=()=>window.uname||"";
 const make=(tag,text,css)=>{
   const e=document.createElement(tag);
   e.textContent=text;e.style.cssText=css;
@@ -487,7 +413,7 @@ show();
 (()=>{
 let guest=false;
 const prevGo=go;
-const ready=()=>!!auth.currentUser&&auth.currentUser.providerData.some(p=>p.providerId==="password");
+const ready=()=>!!auth.currentUser&&!!window.uname;
 const add=(tag,text,parent)=>{
   const e=document.createElement(tag);e.textContent=text;
   if(tag==="button")e.type="button";
@@ -499,7 +425,7 @@ note.className="box";note.hidden=true;$("auth").prepend(note);
 
 const gate=add("div","",document.querySelector("main"));
 gate.hidden=true;$("msg").before(gate);
-add("h2","اعمل يوزر وباسورد عشان تكمل",gate);
+add("h2","اختار يوزر نيم عشان تكمل",gate);
 const form=add("div","",gate);
 add("button","تسجيل الخروج",gate).onclick=()=>auth.signOut();
 
@@ -888,11 +814,8 @@ const gem='<svg width="26" height="26" viewBox="0 0 24 24"><path d="M6 3h12l4 6-
 
 const hello=$("hello");
 function greet(){
-  const u=auth.currentUser;
-  const p=u&&u.providerData.find(x=>x.providerId==="password");
-  if(!p)return;
-  const name=p.email.split("@")[0];
-  if(!hello.textContent.endsWith(" "+name+" 👋"))hello.textContent="أهلاً "+name+" 👋";
+  const n=window.uname;
+  if(n&&!hello.textContent.endsWith(" "+n+" 👋"))hello.textContent="أهلاً "+n+" 👋";
 }
 new MutationObserver(greet).observe(hello,{childList:true,characterData:true,subtree:true});
 auth.onIdTokenChanged(greet);
@@ -1473,7 +1396,7 @@ eyes();
 const panel=$("panel");
 const QA=[
 ["إزاي أشتري حساب؟","اختار الحساب من «شراء حساب» ودوس «اسأل على واتساب»، وبعد الاتفاق حوّل المبلغ لفريق TrustVault. الفريق بيستلم الحساب من البائع ويأمّنه، وبعدين يسلمهولك."],
-["إزاي أبيع حسابي؟","سجّل بجوجل واعمل يوزر وباسورد، وبعدين من «بيع حساب» اكتب ID الحساب واللفل (من 30 لـ 100) والسعر، وارفع لحد 3 صور. متكتبش ولا تصوّر الإيميل أو الباسورد."],
+["إزاي أبيع حسابي؟","سجّل بجوجل واختار يوزر نيم، وبعدين من «بيع حساب» اكتب ID الحساب واللفل (من 30 لـ 100) والسعر، وارفع لحد 3 صور. متكتبش ولا تصوّر الإيميل أو الباسورد."],
 ["الدفع بيكون إزاي؟","بإنستاباي، وبالجنيه المصري داخل مصر، وابعت صورة التحويل على واتساب."],
 ["هستلم الحساب إمتى؟","خلال 3 أيام من التحويل، ولو مستلمتوش خلال المدة دي فلوسك بترجعلك."],
 ["الضمان بيشمل إيه؟","لو الحساب اتسحب منك خلال 7 أيام من استلامه، فلوسك بترجعلك بشرط إن السبب خطأ من فريق الموقع وقت استلام الحساب من البائع، زي ربط لسه موجود مع البائع."],
@@ -1561,7 +1484,7 @@ $("sell").onsubmit=async e=>{
     const imgs=await Promise.all([...$("ph").files].slice(0,3).map(shrink));
     const code=String(Math.floor(10000+Math.random()*90000));
     const ref=col("pending").doc(),batch=db.batch();
-    batch.set(ref,{code,gid:$("gid").value,level:+$("lv").value,notes:$("nt").value.slice(0,500),price:+$("pr").value,imgs,sold:false,uid:u.uid,at:TS()});
+    batch.set(ref,{code,user:window.uname,gid:$("gid").value,level:+$("lv").value,notes:$("nt").value.slice(0,500),price:+$("pr").value,imgs,sold:false,uid:u.uid,at:TS()});
     batch.set(col("phones").doc(ref.id),{uid:u.uid,phone:phone.value});
     await batch.commit();
     $("sell").reset();go("home");
@@ -1700,8 +1623,7 @@ function send(build){
     const phone=input.value.trim();
     if(!/^01\d{9}$/.test(phone)){e.preventDefault();note.textContent="اكتب رقم صحيح من 11 رقم.";return}
     try{localStorage.setItem("phone",phone)}catch(x){}
-    const p=auth.currentUser&&auth.currentUser.providerData.find(x=>x.providerId==="password");
-    link.href=wa(build(phone,p?p.email.split("@")[0]:"غير مسجل"));
+    link.href=wa(build(phone,window.uname||"غير مسجل"));
     setTimeout(()=>shade.remove(),500);
   };
   shade.querySelector("button").onclick=()=>shade.remove();
@@ -1734,87 +1656,54 @@ document.addEventListener("click",e=>{
 </script>
 <script>
 (()=>{
-const DOM="@users.trustvault.invalid";
-const isMail=()=>{const u=auth.currentUser;return !!u&&!u.providerData.some(p=>p.providerId==="google.com")&&!String(u.email).endsWith(DOM)};
-let admin=false;
-window.isMail=isMail;
-window.visible=a=>!a.pending||admin||a.uid===auth.currentUser?.uid;
-const add=(tag,parent,text)=>{const e=document.createElement(tag);e.textContent=text||"";if(tag==="button")e.type="button";parent.append(e);return e};
-const field=(parent,ph,type)=>{const i=add("input",parent);i.type=type;i.placeholder=i._ph=ph;i.autocapitalize="off";return i};
-const say=t=>$("msg").textContent=t;
-
-const forgot=add("button",$("auth"),"نسيت الباسورد؟");
-const reset=add("div",$("auth"));reset.hidden=true;
-const rmail=field(reset,"إيميلك","email"),rsend=add("button",reset,"ابعتلي اللينك");
-forgot.onclick=()=>{reset.hidden=!reset.hidden};
-rsend.onclick=async()=>{
-  const m=rmail.value.trim();
-  if(!m.includes("@")||m.endsWith(DOM))return say("اكتب الإيميل اللي سجلت بيه.");
-  try{await auth.sendPasswordResetEmail(m);say("لو الإيميل مسجل هيوصلك لينك. لو مش لاقيه بص في الرسائل غير المرغوب فيها (Spam).")}
-  catch(e){say("الإرسال منجحش ("+e.code+")")}
-};
-
-const openBtn=add("button",$("auth"),"التسجيل بالإيميل");
-const form=add("div",$("auth"));form.hidden=true;
-$("google").after(openBtn,form);
-const name=field(form,"يوزر (إنجليزي وأرقام و _ من 3 لـ 20)","text"),mail=field(form,"الإيميل","email");
-add("p",form,"اتأكد إن الإيميل صح، هتحتاجه لو نسيت الباسورد.");
-const pass=field(form,"باسورد (8 حروف على الأقل)","password"),make=add("button",form,"إنشاء الحساب");
-openBtn.onclick=()=>{form.hidden=!form.hidden};
-make.onclick=async()=>{
-  const n=name.value.trim().toLowerCase(),m=mail.value.trim().toLowerCase(),p=pass.value;
-  if(!/^[a-z0-9_]{3,20}$/.test(n))return say("اليوزر لازم إنجليزي أو أرقام أو _ من 3 لـ 20.");
-  if(!/^\S+@\S+\.\S+$/.test(m)||m.endsWith(DOM))return say("اكتب إيميل صح.");
-  if(p.length<8)return say("الباسورد 8 حروف على الأقل.");
-  make.disabled=true;say("جاري إنشاء الحساب...");
-  const app=firebase.apps.find(a=>a.name==="names")||firebase.initializeApp(firebase.app().options,"names");
-  const side=app.auth();
-  let held=null,done=false;
-  try{
-    await side.setPersistence(firebase.auth.Auth.Persistence.NONE);
-    held=(await side.createUserWithEmailAndPassword(n+DOM,crypto.randomUUID())).user;
-    const u=(await auth.createUserWithEmailAndPassword(m,p)).user;
-    done=true;
-    await app.firestore().collection("names").doc(n).set({uid:u.uid});
-    await u.updateProfile({displayName:n});
-    form.reset?.();pass.value="";say("");
-    $("hello").textContent="أهلاً "+n+" 👋";
-  }catch(e){
-    if(held&&!done)await held.delete().catch(()=>{});
-    say(e.code==="auth/email-already-in-use"?(held?"الإيميل ده مسجل قبل كده.":"اليوزر ده متاخد."):"التسجيل منجحش ("+e.code+")");
-  }
-  await side.signOut().catch(()=>{});
-  make.disabled=false;
-};
-
-const base=show;
-show=function(){
-  base();
-  if(!admin&&!isMail())return;
-  $("list").querySelectorAll("article").forEach(card=>{
-    const a=accounts.find(x=>card.textContent.includes("#"+x.code));
-    if(!a?.pending)return;
-    add("p",card,"⏳ مستني موافقة الإدارة");
-    if(!admin)return;
-    add("button",card,"✅ وافق على الإعلان").onclick=()=>db.collection("accounts").doc(a.id).update({pending:false}).catch(e=>say("الموافقة منجحتش ("+e.code+")"));
-  });
-};
-
-auth.onAuthStateChanged(async u=>{
-  admin=false;
-  if(!u)return;
-  if(isMail()){
-    go("home");
-    $("hello").textContent="أهلاً "+(u.displayName||"")+" 👋";
-    if(stop)stop();
-    stop=db.collection("accounts").orderBy("at","desc").limit(30).onSnapshot(
-      q=>{accounts=q.docs.map(d=>({...d.data(),id:d.id}));show()},
-      e=>say("تحميل الحسابات منجحش. ("+e.code+")"));
-    return;
-  }
-  try{admin=(await db.collection("admins").doc(u.uid).get()).exists}catch(e){}
-  show();
+const OLD="@users.trustvault.invalid";
+let key="",job=null;
+window.uname="";
+const claim=(u,n)=>db.runTransaction(async t=>{
+  const r=db.collection("names").doc(n),s=await t.get(r);
+  if(s.exists&&s.data().uid!==u.uid)throw {code:"taken"};
+  if(!s.exists)t.set(r,{uid:u.uid});
+  t.set(db.collection("profiles").doc(u.uid),{name:n});
 });
+function load(u){
+  if(key!==u.uid){
+    key=u.uid;
+    job=(async()=>{
+      const d=await db.collection("profiles").doc(u.uid).get();
+      if(d.exists)return d.data().name;
+      const p=u.providerData.find(x=>x.providerId==="password");
+      if(p&&p.email.endsWith(OLD)){const n=p.email.split("@")[0];try{await claim(u,n);return n}catch(e){}}
+      return "";
+    })().catch(e=>{key="";throw e});
+  }
+  return job;
+}
+function done(n){
+  window.uname=n;job=Promise.resolve(n);
+  go("home");$("hello").textContent="أهلاً "+n+" 👋";show();
+}
+window.accountForm=async box=>{
+  const u=auth.currentUser;
+  box.textContent="جاري التحميل...";
+  try{
+    const old=await load(u);
+    if(auth.currentUser!==u)return;
+    if(old)return done(old);
+    box.textContent="";
+    const add=tag=>{const e=document.createElement(tag);box.append(e);return e};
+    const input=add("input"),save=add("button"),msg=add("p");
+    input.placeholder="يوزر نيم (إنجليزي وأرقام و _ من 3 لـ 20)";input.autocapitalize="off";input.maxLength=20;
+    save.type="button";save.textContent="حفظ";
+    save.onclick=async()=>{
+      const n=input.value.trim().toLowerCase();
+      if(!/^[a-z0-9_]{3,20}$/.test(n)){msg.textContent="اليوزر لازم إنجليزي أو أرقام أو _ من 3 لـ 20.";return}
+      save.disabled=true;
+      try{await claim(u,n);done(n)}
+      catch(e){msg.textContent=e.code==="taken"?"اليوزر ده متاخد، اختار غيره.":"الحفظ منجحش ("+e.code+")";save.disabled=false}
+    };
+  }catch(e){box.textContent="التحميل منجحش ("+e.code+")"}
+};
+auth.onAuthStateChanged(u=>{if(!u){key="";window.uname=""}});
 })();
 </script>
 </body>
