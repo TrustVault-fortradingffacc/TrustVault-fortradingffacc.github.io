@@ -122,7 +122,7 @@ function go(v){$("msg").textContent="";$("tell").hidden=true;$("tag").textConten
 const esc=t=>String(t??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
 function show(){
   const me=firebase.apps.length&&firebase.auth().currentUser;
-  $("list").innerHTML=accounts.filter(a=>String(a.code).includes($("q").value.trim())).map(a=>`<article class="${a.sold?"sold":""}">
+  $("list").innerHTML=accounts.filter(a=>String(a.code).includes($("q").value.trim())&&(!window.visible||visible(a))).map(a=>`<article class="${a.sold?"sold":""}">
   <h2>حساب #${esc(a.code)}</h2>
   ${(a.imgs||[]).filter(i=>String(i).startsWith("data:image/jpeg;base64,")).map(i=>`<img src="${esc(i)}" alt="صورة الحساب" style="width:100%;border-radius:10px">`).join("")}
   <p>ID: ${esc(a.gid)}<br>المستوى ${esc(a.level)}<br>${esc(a.notes)}</p>
@@ -149,7 +149,7 @@ $("sell").onsubmit=async e=>{
   try{
     const imgs=await Promise.all([...$("ph").files].slice(0,3).map(shrink));
     const code=String(Math.floor(10000+Math.random()*90000));
-    await db.collection("accounts").add({code,gid:$("gid").value,level:+$("lv").value,notes:$("nt").value.slice(0,500),price:+$("pr").value,imgs,sold:false,uid:auth.currentUser.uid,at:firebase.firestore.FieldValue.serverTimestamp()});
+    await db.collection("accounts").add({code,gid:$("gid").value,level:+$("lv").value,notes:$("nt").value.slice(0,500),price:+$("pr").value,imgs,sold:false,uid:auth.currentUser.uid,...(window.isMail&&isMail()?{pending:true,user:auth.currentUser.displayName}:{}),at:firebase.firestore.FieldValue.serverTimestamp()});
     $("sell").reset();go("buy");
     $("msg").textContent="إعلانك اتنشر بالكود #"+code;
     $("tell").href=wa("نشرت حساب للبيع، الكود #"+code);$("tell").hidden=false;
@@ -371,11 +371,11 @@ const input=(ph,type,parent)=>{const i=make("input","",parent,type);i.placeholde
 const has=(u,id)=>u.providerData.some(p=>p.providerId===id);
 const login=document.createElement("div");
 $("google").before(login);
-const name=input("اسم المستخدم","text",login),pass=input("الباسورد","password",login);
+const name=input("اليوزر أو الإيميل","text",login),pass=input("الباسورد","password",login);
 const enter=make("button","دخول",login,"button");enter.className="big";
 make("p","أول مرة؟ سجّل بجوجل، وبعدها اعمل يوزر وباسورد.",login);
 enter.onclick=async()=>{
-  try{await auth.signInWithEmailAndPassword(name.value.trim().toLowerCase()+DOMAIN,pass.value);pass.value="";$("msg").textContent=""}
+  try{await auth.signInWithEmailAndPassword((v=>v.includes("@")?v:v+DOMAIN)(name.value.trim().toLowerCase()),pass.value);pass.value="";$("msg").textContent=""}
   catch(e){$("msg").textContent="اليوزر أو الباسورد غلط."}
 };
 window.accountForm=function draw(box,L,done){
@@ -437,7 +437,7 @@ let seller=null,rows=[];
 const myName=()=>{
   const u=firebase.auth().currentUser;
   const p=u&&u.providerData.find(x=>x.providerId==="password");
-  return p?p.email.split("@")[0]:"";
+  return p?(p.email.endsWith("@users.trustvault.invalid")?p.email.split("@")[0]:u.displayName||""):"";
 };
 const make=(tag,text,css)=>{
   const e=document.createElement(tag);
@@ -448,7 +448,7 @@ const make=(tag,text,css)=>{
 show=function(){
   const all=accounts;
   if(seller)accounts=rows;
-  const list=accounts.filter(a=>String(a.code).includes($("q").value.trim()));
+  const list=accounts.filter(a=>String(a.code).includes($("q").value.trim())&&(!window.visible||visible(a)));
   base();
   accounts=all;
   const me=firebase.auth().currentUser,mine=myName();
@@ -1729,6 +1729,91 @@ document.addEventListener("click",e=>{
   const total=items.reduce((s,m)=>s+Number(m[3]),0);
   const id=(text.match(/^ID: (\d+)/m)||[])[1];
   send((phone,user)=>HI+"أريد تقديم طلب شحن : ( "+names+" )."+(id?"\nID اللاعب: "+id:"")+end(total,phone,user)+"\nوصورة تحويل المبلغ مرفقة هنا بالأسفل 👇🏻");
+});
+})();
+</script>
+<script>
+(()=>{
+const DOM="@users.trustvault.invalid";
+const isMail=()=>{const u=auth.currentUser;return !!u&&!u.providerData.some(p=>p.providerId==="google.com")&&!String(u.email).endsWith(DOM)};
+let admin=false;
+window.isMail=isMail;
+window.visible=a=>!a.pending||admin||a.uid===auth.currentUser?.uid;
+const add=(tag,parent,text)=>{const e=document.createElement(tag);e.textContent=text||"";if(tag==="button")e.type="button";parent.append(e);return e};
+const field=(parent,ph,type)=>{const i=add("input",parent);i.type=type;i.placeholder=i._ph=ph;i.autocapitalize="off";return i};
+const say=t=>$("msg").textContent=t;
+
+const forgot=add("button",$("auth"),"نسيت الباسورد؟");
+const reset=add("div",$("auth"));reset.hidden=true;
+const rmail=field(reset,"إيميلك","email"),rsend=add("button",reset,"ابعتلي اللينك");
+forgot.onclick=()=>{reset.hidden=!reset.hidden};
+rsend.onclick=async()=>{
+  const m=rmail.value.trim();
+  if(!m.includes("@")||m.endsWith(DOM))return say("اكتب الإيميل اللي سجلت بيه.");
+  try{await auth.sendPasswordResetEmail(m);say("لو الإيميل مسجل هيوصلك لينك. لو مش لاقيه بص في الرسائل غير المرغوب فيها (Spam).")}
+  catch(e){say("الإرسال منجحش ("+e.code+")")}
+};
+
+const openBtn=add("button",$("auth"),"التسجيل بالإيميل");
+const form=add("div",$("auth"));form.hidden=true;
+$("google").after(openBtn,form);
+const name=field(form,"يوزر (إنجليزي وأرقام و _ من 3 لـ 20)","text"),mail=field(form,"الإيميل","email");
+add("p",form,"اتأكد إن الإيميل صح، هتحتاجه لو نسيت الباسورد.");
+const pass=field(form,"باسورد (8 حروف على الأقل)","password"),make=add("button",form,"إنشاء الحساب");
+openBtn.onclick=()=>{form.hidden=!form.hidden};
+make.onclick=async()=>{
+  const n=name.value.trim().toLowerCase(),m=mail.value.trim().toLowerCase(),p=pass.value;
+  if(!/^[a-z0-9_]{3,20}$/.test(n))return say("اليوزر لازم إنجليزي أو أرقام أو _ من 3 لـ 20.");
+  if(!/^\S+@\S+\.\S+$/.test(m)||m.endsWith(DOM))return say("اكتب إيميل صح.");
+  if(p.length<8)return say("الباسورد 8 حروف على الأقل.");
+  make.disabled=true;say("جاري إنشاء الحساب...");
+  const app=firebase.apps.find(a=>a.name==="names")||firebase.initializeApp(firebase.app().options,"names");
+  const side=app.auth();
+  let held=null,done=false;
+  try{
+    await side.setPersistence(firebase.auth.Auth.Persistence.NONE);
+    held=(await side.createUserWithEmailAndPassword(n+DOM,crypto.randomUUID())).user;
+    const u=(await auth.createUserWithEmailAndPassword(m,p)).user;
+    done=true;
+    await app.firestore().collection("names").doc(n).set({uid:u.uid});
+    await u.updateProfile({displayName:n});
+    form.reset?.();pass.value="";say("");
+    $("hello").textContent="أهلاً "+n+" 👋";
+  }catch(e){
+    if(held&&!done)await held.delete().catch(()=>{});
+    say(e.code==="auth/email-already-in-use"?(held?"الإيميل ده مسجل قبل كده.":"اليوزر ده متاخد."):"التسجيل منجحش ("+e.code+")");
+  }
+  await side.signOut().catch(()=>{});
+  make.disabled=false;
+};
+
+const base=show;
+show=function(){
+  base();
+  if(!admin&&!isMail())return;
+  $("list").querySelectorAll("article").forEach(card=>{
+    const a=accounts.find(x=>card.textContent.includes("#"+x.code));
+    if(!a?.pending)return;
+    add("p",card,"⏳ مستني موافقة الإدارة");
+    if(!admin)return;
+    add("button",card,"✅ وافق على الإعلان").onclick=()=>db.collection("accounts").doc(a.id).update({pending:false}).catch(e=>say("الموافقة منجحتش ("+e.code+")"));
+  });
+};
+
+auth.onAuthStateChanged(async u=>{
+  admin=false;
+  if(!u)return;
+  if(isMail()){
+    go("home");
+    $("hello").textContent="أهلاً "+(u.displayName||"")+" 👋";
+    if(stop)stop();
+    stop=db.collection("accounts").orderBy("at","desc").limit(30).onSnapshot(
+      q=>{accounts=q.docs.map(d=>({...d.data(),id:d.id}));show()},
+      e=>say("تحميل الحسابات منجحش. ("+e.code+")"));
+    return;
+  }
+  try{admin=(await db.collection("admins").doc(u.uid).get()).exists}catch(e){}
+  show();
 });
 })();
 </script>
