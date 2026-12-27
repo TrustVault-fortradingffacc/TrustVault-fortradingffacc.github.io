@@ -1369,112 +1369,53 @@ new MutationObserver(arrange).observe(panel,{childList:true,subtree:true});
 </script>
 <script>
 (()=>{
-const panel=$("panel"),TS=()=>firebase.firestore.FieldValue.serverTimestamp();
-const STEPS=["استلمنا الفلوس","بنفحص الحساب","تم التسليم"];
-const CHECKS=["غيّرت الباسورد","شيلت كل الربط القديم","اتأكدت إن مفيش ربط استعادة مع البائع"];
 let admin=false;
-const add=(tag,parent,text,css)=>{
-  const e=document.createElement(tag);e.textContent=text||"";
-  if(css)e.style.cssText=css;
-  if(tag==="button")e.type="button";
-  parent.append(e);return e;
-};
-const progress=(box,d)=>{
-  STEPS.forEach((s,i)=>add("p",box,(d.stage>i?"✅ ":"⬜ ")+s));
-  if(d.deliveredAt)add("p",box,"الضمان لحد: "+new Date(d.deliveredAt.toMillis()+7*86400000).toLocaleString("ar-EG",{dateStyle:"medium",timeStyle:"short"}));
-};
-
-async function manage(box,code){
+const STEPS=[["استلمنا الفلوس","هل أنت متأكد إن الفلوس وصلت فعلاً؟"],["بنفحص الحساب","هل أنت متأكد إنك استلمت الحساب من البائع وبتفحصه؟"],["تم التسليم","هل أنت متأكد إن الباسورد اتغير، ومفيش أي ربط مع البائع، والمشتري دخل الحساب؟"]];
+const F=()=>firebase.firestore.FieldValue;
+function paint(box,a){
   box.textContent="";
-  const msg=add("p",box,"جاري التحميل...");
-  try{
-    const ref=db.collection("deals").doc(code);
-    const [snap,q]=await Promise.all([ref.get(),db.collection("accounts").where("code","==",code).get()]);
-    if(q.size!==1){msg.textContent="الكود متكرر أو الإعلان اتمسح.";return}
-    const acc=q.docs[0].ref,d=snap.data()||{stage:0,checks:[false,false,false],buyer:""};
-    msg.textContent="";
-    progress(box,d);
-    const run=async(btn,fn)=>{
-      btn.disabled=true;
-      try{const b=db.batch();fn(b);await b.commit();await manage(box,code)}
-      catch(e){msg.textContent="منجحش ("+e.code+")";btn.disabled=false}
+  const t=a.track||{step:0};
+  if(!admin&&!t.step)return;
+  STEPS.forEach(([name,question],i)=>{
+    const done=t.step>i,row=document.createElement(admin?"button":"p");
+    row.textContent=(done?"✅ ":"⬜ ")+name;
+    box.append(row);
+    if(!admin)return;
+    row.type="button";row.style.textAlign="start";
+    row.onclick=async()=>{
+      if(!done&&t.step!==i){$("msg").textContent="علّم الخطوة اللي قبلها الأول.";return alert("علّم الخطوة اللي قبلها الأول.")}
+      if(!confirm(done?"تشيل علامة \""+name+"\" واللي بعدها؟":question))return;
+      const step=done?i:i+1,change={track:{step}};
+      if(step===3){change.track.at=Date.now();change.sold=true;change.soldAt=F().serverTimestamp();change.reserved=false}
+      else{
+        change.reserved=step>0;
+        if(t.step===3){change.sold=false;change.soldAt=F().delete()}
+      }
+      row.disabled=true;
+      try{await db.collection("accounts").doc(a.id).update(change)}
+      catch(e){alert("منجحش ("+e.code+")");row.disabled=false;return}
+      a.track=change.track;paint(box,a);
     };
-    if(d.stage===0){
-      const name=add("input",box);name.placeholder="يوزر المشتري";name.autocapitalize="off";
-      const b=add("button",box,"💰 استلمنا الفلوس");
-      b.onclick=()=>{
-        const buyer=name.value.trim().replace(/^@/,"").toLowerCase();
-        if(!/^[a-z0-9_]{3,20}$/.test(buyer)){msg.textContent="اكتب يوزر المشتري صح.";return}
-        if(!confirm("اتأكدت من إنستاباي إن الفلوس وصلت؟"))return;
-        run(b,w=>{w.set(ref,{code,buyer,stage:1,checks:d.checks,at:TS()});w.update(acc,{reserved:true})});
-      };
-    }else add("p",box,"المشتري: @"+d.buyer);
-    if(d.stage===1){
-      const b=add("button",box,"🔍 بنفحص الحساب");
-      b.onclick=()=>run(b,w=>w.update(ref,{stage:2}));
-    }
-    if(d.stage===2){
-      const marks=CHECKS.map((t,i)=>{
-        const l=add("label",box,"","display:block;margin-bottom:8px");
-        const c=add("input",l,"","width:auto;margin:0 0 0 8px");c.type="checkbox";c.checked=d.checks[i];
-        l.append(t);return c;
-      });
-      const b=add("button",box,"📦 تم التسليم");
-      const ready=()=>b.disabled=!marks.every(c=>c.checked);
-      ready();
-      marks.forEach(c=>c.onchange=()=>{ready();ref.update({checks:marks.map(m=>m.checked)}).catch(e=>msg.textContent="منجحش ("+e.code+")")});
-      b.onclick=()=>{
-        if(!confirm("المشتري دخل الحساب بنفسه؟"))return;
-        run(b,w=>{w.update(ref,{stage:3,checks:[true,true,true],deliveredAt:TS()});w.update(acc,{sold:true,soldAt:TS(),reserved:false})});
-      };
-    }
-    if(d.stage===1||d.stage===2){
-      const c=add("button",box,"❌ إلغاء الصفقة");
-      c.onclick=()=>{if(confirm("تلغي الصفقة؟ متنساش ترجّع الفلوس."))run(c,w=>{w.delete(ref);w.update(acc,{reserved:false})})};
-    }
-  }catch(e){msg.textContent="التحميل منجحش ("+e.code+")"}
+  });
+  if(t.step===3&&t.at){
+    const p=document.createElement("p");
+    p.textContent="الضمان لحد: "+new Date(t.at+7*86400000).toLocaleString("ar-EG",{dateStyle:"medium",timeStyle:"short"});
+    box.append(p);
+  }
 }
-
 const base=show;
 show=function(){
   base();
-  if(!admin)return;
   $("list").querySelectorAll("article").forEach(card=>{
-    const m=card.textContent.match(/#(\d{5})/);
-    if(!m)return;
-    const b=add("button",card,"📦 متابعة الشراء"),box=add("div",card);
-    box.hidden=true;
-    b.onclick=()=>{box.hidden=!box.hidden;if(!box.hidden)manage(box,m[1])};
+    const a=accounts.find(x=>card.textContent.includes("#"+x.code));
+    if(!a)return;
+    const box=document.createElement("div");
+    card.append(box);paint(box,a);
   });
 };
-
-async function mine(){
-  panel.textContent="";
-  add("button",panel,"✕").onclick=()=>panel.hidden=$("shade").hidden=true;
-  add("button",panel,"← رجوع").onclick=()=>$("bSet").click();
-  add("h3",panel,"📦 متابعة مشترياتي");
-  const p=auth.currentUser.providerData.find(x=>x.providerId==="password");
-  try{
-    const q=await db.collection("deals").where("buyer","==",p?p.email.split("@")[0]:"-").get();
-    if(q.empty)add("p",panel,"لسه مفيش مشتريات.");
-    q.forEach(doc=>{
-      const box=add("div",panel,"","border-top:1px solid var(--line);padding-top:8px");
-      add("p",box,"حساب #"+doc.data().code);
-      progress(box,doc.data());
-    });
-  }catch(e){add("p",panel,"التحميل منجحش ("+e.code+")")}
-}
-new MutationObserver(()=>{
-  const fav=[...panel.querySelectorAll("button")].find(b=>b.textContent.startsWith("❤️")&&b.dataset.x);
-  if(!fav||panel.querySelector("[data-deals]"))return;
-  const b=add("button",panel,"📦 متابعة مشترياتي");b.dataset.deals=1;b.onclick=mine;
-  fav.after(b);
-}).observe(panel,{childList:true,subtree:true});
-
 auth.onAuthStateChanged(async u=>{
   admin=false;
-  if(!u)return;
-  try{admin=(await db.collection("admins").doc(u.uid).get()).exists}catch(e){}
+  if(u){try{admin=(await db.collection("admins").doc(u.uid).get()).exists}catch(e){}}
   show();
 });
 })();
