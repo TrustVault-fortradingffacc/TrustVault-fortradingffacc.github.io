@@ -1420,5 +1420,63 @@ auth.onAuthStateChanged(async u=>{
 });
 })();
 </script>
+<script>
+(()=>{
+function eyes(){
+  document.querySelectorAll('input[type="password"]:not([data-eye])').forEach(input=>{
+    input.dataset.eye=1;
+    const wrap=document.createElement("div");
+    wrap.style.cssText="position:relative;margin-bottom:12px";
+    input.before(wrap);wrap.append(input);
+    input.style.margin="0";input.style.paddingLeft="56px";
+    const b=document.createElement("button");
+    b.type="button";b.textContent="👁️";
+    b.setAttribute("aria-label","إظهار الباسورد");
+    b.style.cssText="position:absolute;left:6px;top:0;bottom:0;width:44px;margin:0;padding:0;border:0;background:none";
+    b.onclick=()=>{
+      const hidden=input.type==="password";
+      input.type=hidden?"text":"password";
+      b.textContent=hidden?"🙈":"👁️";
+    };
+    wrap.append(b);
+  });
+}
+new MutationObserver(eyes).observe(document.body,{childList:true,subtree:true});
+eyes();
+})();
+</script>
+<script>
+(()=>{
+const panel=$("panel");
+const QA=[
+["إزاي أشتري حساب؟","اختار الحساب من «شراء حساب» ودوس «اسأل على واتساب»، وبعد الاتفاق حوّل المبلغ لفريق TrustVault. الفريق بيستلم الحساب من البائع ويأمّنه، وبعدين يسلمهولك."],
+["إزاي أبيع حسابي؟","سجّل بجوجل واعمل يوزر وباسورد، وبعدين من «بيع حساب» اكتب ID الحساب واللفل (من 30 لـ 100) والسعر، وارفع لحد 3 صور. متكتبش ولا تصوّر الإيميل أو الباسورد."],
+["الدفع بيكون إزاي؟","بإنستاباي، وبالجنيه المصري داخل مصر، وابعت صورة التحويل على واتساب."],
+["هستلم الحساب إمتى؟","خلال 3 أيام من التحويل، ولو مستلمتوش خلال المدة دي فلوسك بترجعلك."],
+["الضمان بيشمل إيه؟","لو الحساب اتسحب منك خلال 7 أيام من استلامه، فلوسك بترجعلك بشرط إن السبب خطأ من فريق الموقع وقت استلام الحساب من البائع، زي ربط لسه موجود مع البائع."],
+["عمولة الموقع كام؟","12% من سعر بيع الحساب، بحد أدنى 105 ج.م وأقصى 275 ج.م."],
+["أعرف منين حالة الشراء؟","تحت إعلان الحساب: استلمنا الفلوس، بنفحص الحساب، تم التسليم."],
+["ينفع أفاصل أو أكلم البائع؟","لا، السعر ثابت زي ما البائع حدده، وكل التواصل عن طريق فريق TrustVault لتفادي النصب."],
+["يعني إيه بائع موثوق؟","بائع اتباع له 3 حسابات أو أكتر عن طريق الموقع."]];
+function faq(){
+  panel.textContent="";
+  const btn=(t,fn)=>{const b=document.createElement("button");b.type="button";b.textContent=t;b.onclick=fn;panel.append(b)};
+  btn("✕",()=>panel.hidden=$("shade").hidden=true);
+  btn("← رجوع",()=>$("bSet").click());
+  const h=document.createElement("h3");h.textContent="❓ أسئلة شائعة";panel.append(h);
+  QA.forEach(([q,a])=>{
+    const d=document.createElement("details"),s=document.createElement("summary"),p=document.createElement("p");
+    s.textContent=q;p.textContent=a;d.append(s,p);panel.append(d);
+  });
+}
+new MutationObserver(()=>{
+  const help=[...panel.querySelectorAll("h3")].find(h=>h.textContent==="المساعدة"||h.textContent==="Help");
+  if(!help||panel.querySelector("[data-faq]"))return;
+  const b=document.createElement("button");
+  b.type="button";b.dataset.faq=1;b.textContent=help.textContent==="Help"?"❓ FAQ":"❓ أسئلة شائعة";
+  b.onclick=faq;help.after(b);
+}).observe(panel,{childList:true,subtree:true});
+})();
+</script>
 </body>
 </html>
