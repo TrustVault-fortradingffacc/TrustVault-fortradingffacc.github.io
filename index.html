@@ -1338,5 +1338,34 @@ auth.onAuthStateChanged(async u=>{
 });
 })();
 </script>
+<script>
+(()=>{
+const panel=$("panel"),en=()=>document.documentElement.lang==="en";
+const sure=()=>confirm(en()?"Are you sure you want to log out?":"متأكد عايز تسجل خروج؟");
+const home=$("out"),leave=home.onclick;
+home.onclick=e=>{if(sure())leave.call(home,e)};
+function arrange(){
+  const items=[...panel.querySelectorAll("button,a")];
+  const find=t=>items.find(x=>x.textContent.startsWith(t));
+  const out=find("🚪");
+  if(!out||out.dataset.done||!find("❤️"))return;
+  out.dataset.done=1;
+  const lang=[...panel.querySelectorAll("h3")].find(h=>/اللغة|Language/.test(h.textContent));
+  const title=(ar,e)=>{const h=document.createElement("h3");h.textContent=en()?e:ar;panel.append(h)};
+  const put=t=>{const x=find(t);if(x)panel.append(x)};
+  title("حسابي","My account");["👤","❤️","🔑"].forEach(put);
+  title("المساعدة","Help");["⭐","🛠","💡"].forEach(put);
+  if(lang)panel.append(lang);
+  const row=document.createElement("div");
+  row.style.cssText="display:flex;gap:8px";
+  for(const t of ["🇸🇦","🇬🇧"]){const b=find(t);if(b){b.style.flex="1";row.append(b)}}
+  panel.append(row,out);
+  out.style.cssText="margin-top:28px;color:#ff8a80;border-color:#7a2e2a";
+  const go_=out.onclick;
+  out.onclick=e=>{if(sure())go_.call(out,e)};
+}
+new MutationObserver(arrange).observe(panel,{childList:true,subtree:true});
+})();
+</script>
 </body>
 </html>
