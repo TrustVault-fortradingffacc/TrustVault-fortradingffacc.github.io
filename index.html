@@ -33,6 +33,14 @@ article a{display:block;text-align:center;border-radius:12px;padding:10px;text-d
 #panel summary{cursor:pointer;font-weight:900;color:var(--gold);font-size:.9rem}
 #panel details p{margin-top:10px}
 </style>
+<style>
+.brand img{animation:logo-float 3.5s ease-in-out infinite}
+@keyframes logo-float{
+  0%,100%{transform:translateY(0) scale(1);filter:drop-shadow(0 0 4px #ffc53d55)}
+  50%{transform:translateY(-10px) scale(1.03);filter:drop-shadow(0 0 22px #ffc53dcc)}
+}
+@media (prefers-reduced-motion:reduce){.brand img{animation:none}}
+</style>
 </head>
 <body>
 <main>
