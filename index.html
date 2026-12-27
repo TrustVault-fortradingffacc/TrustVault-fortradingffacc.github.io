@@ -1600,4 +1600,93 @@ async function phoneOf(id){
   return d.exists?d.data().phone:"مش متسجل";
 }
 async function queue(){
-  open
+  openView();
+  try{
+    add("h2",view,"إعلانات مستنية");
+    const p=await col("pending").get();
+    if(p.empty)add("p",view,"مفيش.");
+    for(const doc of p.docs){
+      const a=doc.data(),d=card();
+      add("p",d,"#"+a.code+" | ID: "+a.gid+" | لفل "+a.level+" | "+a.price+" ج.م");
+      add("p",d,a.notes);
+      add("p",d,"📞 "+await phoneOf(doc.id));
+      (a.imgs||[]).forEach(src=>{if(String(src).startsWith("data:image/jpeg;base64,")){const i=add("img",d);i.src=src;i.style.width="100%"}});
+      add("button",d,"✅ وافق وانشر").onclick=async()=>{
+        const b=db.batch();
+        b.set(col("accounts").doc(doc.id),{...a,at:TS()});b.delete(doc.ref);
+        try{await b.commit();queue()}catch(e){fail(e)}
+      };
+      add("button",d,"❌ ارفض وامسح").onclick=async()=>{
+        if(!confirm("ترفض الإعلان؟"))return;
+        const b=db.batch();b.delete(doc.ref);b.delete(col("phones").doc(doc.id));
+        try{await b.commit();queue()}catch(e){fail(e)}
+      };
+    }
+    add("h2",view,"طلبات مستنية الشحن");
+    const o=await col("orders").where("status","==","paid").get();
+    const rows=o.docs.filter(d=>!d.data().shipped);
+    if(!rows.length)add("p",view,"مفيش.");
+    rows.forEach(doc=>{
+      const x=doc.data(),d=card();
+      add("p",d,list(x)+(x.player?" | ID: "+x.player:""));
+      add("button",d,"📦 تم الشحن").onclick=async()=>{
+        if(!confirm("متأكد إنك شحنت الطلب؟"))return;
+        try{await doc.ref.update({shipped:true});queue()}catch(e){fail(e)}
+      };
+    });
+  }catch(e){fail(e)}
+}
+review.onclick=queue;
+
+const base=show;
+show=function(){
+  base();
+  if(!admin)return;
+  $("list").querySelectorAll("article").forEach(c=>{
+    const a=accounts.find(x=>c.textContent.includes("#"+x.code));
+    if(!a)return;
+    const b=add("button",c,"📞 رقم البائع");
+    b.onclick=async()=>{try{b.textContent="📞 "+await phoneOf(a.id)}catch(e){fail(e)}};
+  });
+};
+auth.onAuthStateChanged(async u=>{
+  admin=false;view.hidden=true;review.hidden=true;mine.hidden=!u;
+  if(!u)return;
+  try{admin=(await col("admins").doc(u.uid).get()).exists}catch(e){}
+  review.hidden=!admin;show();
+});
+})();
+</script>
+<script>
+(()=>{
+const panel=$("panel");
+const HIDE={users:["🧾 طلبات مستنية","💎 الجواهر والعضويات","🎮 الحسابات"],stats:["👥 المستخدمين"]};
+let mode="";
+const dash=()=>[...$("home").querySelectorAll("button")].find(b=>b.textContent.startsWith("📊 لوحة"));
+function filter(){
+  document.querySelectorAll("main .box > h2").forEach(h=>{
+    const t=h.textContent;
+    if(![...HIDE.users,...HIDE.stats].includes(t))return;
+    h.parentElement.hidden=!!mode&&HIDE[mode].includes(t);
+  });
+  const day=[...document.querySelectorAll("main button")].find(b=>b.textContent==="النهارده");
+  if(day)day.parentElement.hidden=mode==="users";
+}
+new MutationObserver(filter).observe(document.querySelector("main"),{childList:true,subtree:true});
+$("home").addEventListener("click",e=>{if(e.isTrusted&&e.target===dash())mode=""},true);
+function openDash(m){panel.hidden=$("shade").hidden=true;go("home");mode=m;dash().click()}
+new MutationObserver(()=>{
+  const out=[...panel.querySelectorAll("button")].find(b=>b.textContent.startsWith("🚪"));
+  const d=dash();
+  if(!out||!out.dataset.done||!d||d.hidden||panel.querySelector("[data-adm]"))return;
+  for(const [text,m] of [["👥 Users","users"],["📈 الإحصائيات","stats"]]){
+    const b=document.createElement("button");
+    b.type="button";b.dataset.adm=1;b.textContent=text;
+    b.onclick=()=>openDash(m);
+    out.before(b);
+  }
+}).observe(panel,{childList:true,subtree:true});
+})();
+</script>
+</body>
+</html>
