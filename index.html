@@ -1688,5 +1688,49 @@ new MutationObserver(()=>{
 }).observe(panel,{childList:true,subtree:true});
 })();
 </script>
+<script>
+(()=>{
+function send(build){
+  const shade=document.createElement("div");
+  shade.style.cssText="position:fixed;inset:0;z-index:20;background:#000d;display:flex;align-items:center;justify-content:center;padding:16px";
+  shade.innerHTML='<div class="box" style="width:100%;max-width:420px;text-align:center"><p>اكتب رقم تليفونك للتواصل</p><input type="tel" maxlength="11" placeholder="01xxxxxxxxx"><p></p><a target="_blank" class="big" style="display:block;padding:12px;border-radius:14px;margin-bottom:12px;color:#000;text-decoration:none">إرسال على واتساب</a><button type="button">إلغاء</button></div>';
+  const input=shade.querySelector("input"),link=shade.querySelector("a"),note=shade.querySelectorAll("p")[1];
+  try{input.value=localStorage.getItem("phone")||""}catch(e){}
+  link.onclick=e=>{
+    const phone=input.value.trim();
+    if(!/^01\d{9}$/.test(phone)){e.preventDefault();note.textContent="اكتب رقم صحيح من 11 رقم.";return}
+    try{localStorage.setItem("phone",phone)}catch(x){}
+    const p=auth.currentUser&&auth.currentUser.providerData.find(x=>x.providerId==="password");
+    link.href=wa(build(phone,p?p.email.split("@")[0]:"غير مسجل"));
+    setTimeout(()=>shade.remove(),500);
+  };
+  shade.querySelector("button").onclick=()=>shade.remove();
+  document.body.append(shade);
+}
+const HI="مرحباً فريق دعم TrustVault\n";
+const end=(price,phone,user)=>"\nوبسعر ( "+price+" ) ج.م\nورقم هاتفي للتواصل هو *"+phone+"* .\nواسم المستخدم على الموقع هو ( "+user+" ) .\nأتمنى أن أحظى بخدمة سريعة وآمنة 🙏🏻";
+document.addEventListener("click",e=>{
+  const a=e.target.closest('a[href*="wa.me"]');
+  if(!a||e.defaultPrevented)return;
+  const card=a.closest("#list article");
+  if(card){
+    e.preventDefault();
+    const code=card.textContent.match(/#(\d{5})/)[1];
+    const h=[...card.querySelectorAll("h2")].find(x=>/ج\.م|EGP/.test(x.textContent));
+    const price=h.textContent.match(/[\d.]+/)[0];
+    send((phone,user)=>HI+"أريد تقديم طلب شراء حساب بالكود رقم #"+code+end(price,phone,user));
+    return;
+  }
+  const text=new URL(a.href).searchParams.get("text")||"";
+  const items=[...text.matchAll(/^(.+) × (\d+) = (\d+) ج\.م$/gm)];
+  if(!items.length)return;
+  e.preventDefault();
+  const names=items.map(m=>m[1]+" × "+m[2]).join("، ");
+  const total=items.reduce((s,m)=>s+Number(m[3]),0);
+  const id=(text.match(/^ID: (\d+)/m)||[])[1];
+  send((phone,user)=>HI+"أريد تقديم طلب شحن : ( "+names+" )."+(id?"\nID اللاعب: "+id:"")+end(total,phone,user)+"\nوصورة تحويل المبلغ مرفقة هنا بالأسفل 👇🏻");
+});
+})();
+</script>
 </body>
 </html>
