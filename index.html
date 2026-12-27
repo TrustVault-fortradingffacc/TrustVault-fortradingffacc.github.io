@@ -540,7 +540,7 @@ show=function(){
         const q=await db.collection("accounts").where("code","==",code).get();
         const found=q.docs.filter(d=>card.textContent.includes("ID: "+d.data().gid));
         if(found.length!==1)throw {code:"duplicate"};
-        await found[0].ref.update(sold?{sold}:{sold,buyer:firebase.firestore.FieldValue.delete()});
+        await found[0].ref.update(sold?{sold,soldAt:firebase.firestore.FieldValue.serverTimestamp()}:{sold,buyer:firebase.firestore.FieldValue.delete(),soldAt:firebase.firestore.FieldValue.delete()});
         card.classList.toggle("sold",sold);label();
       }catch(e){$("msg").textContent="التعديل منجحش. ("+e.code+")"}
       b.disabled=false;
@@ -1094,6 +1094,119 @@ document.addEventListener("click",e=>{
   try{navigator.clipboard.writeText(m[1]).catch(()=>{})}catch(x){}
   document.getElementById("msg").textContent="المبلغ "+m[1]+" ج.م اتنسخ، الصقه في خانة المبلغ.";
 });
+</script>
+<script>
+(()=>{
+const TS=()=>firebase.firestore.FieldValue.serverTimestamp();
+let admin=false,period=1;
+const add=(tag,parent,text,css)=>{
+  const e=document.createElement(tag);e.textContent=text||"";
+  if(css)e.style.cssText=css;
+  if(tag==="button")e.type="button";
+  parent.append(e);return e;
+};
+const beat=()=>{
+  const u=auth.currentUser;
+  if(u&&!document.hidden)db.collection("users").doc(u.uid).set({last:TS()}).catch(()=>{});
+};
+setInterval(beat,120000);
+document.addEventListener("visibilitychange",beat);
+
+let lastOrder="";
+document.addEventListener("click",e=>{
+  const a=e.target.closest("a");
+  if(!a||e.defaultPrevented||!a.textContent.includes("ابعت صورة التحويل")||!auth.currentUser)return;
+  const text=new URL(a.href).searchParams.get("text")||"";
+  const items=[...text.matchAll(/^(.+) × (\d+) = (\d+) ج\.م$/gm)].map(m=>({name:m[1],qty:+m[2],sum:+m[3]}));
+  if(!items.length||text===lastOrder)return;
+  lastOrder=text;
+  db.collection("orders").add({uid:auth.currentUser.uid,items,total:items.reduce((s,i)=>s+i.sum,0),player:(text.match(/^ID: (\d+)/m)||[,""])[1],status:"new",at:TS()}).catch(()=>{lastOrder=""});
+});
+
+const view=add("div",document.querySelector("main"));view.hidden=true;
+$("msg").before(view);
+const open=add("button",$("home"),"📊 لوحة الأدمن");open.hidden=true;
+const prev=go;
+go=v=>{view.hidden=true;prev(v)};
+open.onclick=()=>{$("home").hidden=true;view.hidden=false;scrollTo(0,0);render()};
+
+const names=["110 💎","230 💎","340 💎","580 💎","920 💎","1188 💎","2000 💎","2400 💎","3000 💎","عضوية شهرية (بالأكونت)","عضوية أسبوعية (بالأكونت)","عضوية شهرية (ID)","عضوية أسبوعية (ID)"];
+const ms=t=>t?t.toMillis():0;
+const since=()=>{
+  if(!period)return 0;
+  const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()-period+1);return +d;
+};
+async function render(){
+  view.textContent="";
+  add("button",view,"رجوع").onclick=()=>go("home");
+  const row=add("div",view,"","display:flex;gap:8px");
+  [[1,"النهارده"],[7,"7 أيام"],[30,"30 يوم"],[0,"الكل"]].forEach(([n,t])=>{
+    const b=add("button",row,t,"padding:8px");
+    if(n===period){b.style.background="var(--gold)";b.style.color="#000"}
+    b.onclick=()=>{period=n;render()};
+  });
+  const wait=add("p",view,"جاري التحميل...");
+  try{
+    const [U,O,A]=(await Promise.all(["users","orders","accounts"].map(c=>db.collection(c).get()))).map(q=>q.docs.map(d=>({...d.data(),ref:d.ref,key:d.id})));
+    if(!wait.isConnected)return;
+    wait.remove();
+    const box=title=>{const d=add("div",view);d.className="box";add("h2",d,title);return d};
+    const now=Date.now(),today=new Date().setHours(0,0,0,0),from=since();
+    const seen=t=>U.filter(u=>ms(u.last)>=t).length;
+    const u=box("👥 المستخدمين");
+    add("p",u,"متصل حاليًا: "+seen(now-300000));
+    add("p",u,"دخل النهارده: "+seen(today));
+    add("p",u,"دخل آخر 30 يوم: "+seen(now-30*86400000));
+    add("p",u,"إجمالي المسجلين: "+U.length);
+
+    const o=box("🧾 طلبات مستنية");
+    const pending=O.filter(x=>x.status==="new").sort((a,b)=>ms(b.at)-ms(a.at));
+    if(!pending.length)add("p",o,"مفيش طلبات.");
+    pending.forEach(x=>{
+      const d=add("div",o,"","border-top:1px solid var(--line);padding-top:8px");
+      add("p",d,x.items.map(i=>i.name+" × "+i.qty).join("، ")+" | "+x.total+" ج.م"+(x.player?" | ID: "+x.player:""));
+      add("p",d,new Date(ms(x.at)).toLocaleString("ar-EG"));
+      const set=status=>async()=>{
+        if(!confirm(status==="paid"?"تأكيد إن الطلب اتدفع؟":"تلغي الطلب؟"))return;
+        try{await x.ref.update({status,paidAt:TS()});render()}
+        catch(e){$("msg").textContent="التعديل منجحش ("+e.code+")"}
+      };
+      add("button",d,"✅ تم الدفع").onclick=set("paid");
+      add("button",d,"❌ إلغاء").onclick=set("cancelled");
+    });
+
+    const paid=O.filter(x=>x.status==="paid"&&ms(x.at)>=from);
+    const count={};
+    paid.forEach(x=>x.items.forEach(i=>count[i.name]=(count[i.name]||0)+i.qty));
+    const best=Math.max(0,...Object.values(count));
+    const s=box("💎 الجواهر والعضويات");
+    names.forEach(n=>{const c=count[n]||0;add("p",s,n+": "+c+(c&&c===best?" 🏆 Best Seller":c?"":" ⚠️ مبيتباعش"))});
+    add("h2",s,"الإجمالي: "+paid.reduce((t,x)=>t+x.total,0)+" ج.م");
+
+    const sold=A.filter(a=>a.sold&&(!period||ms(a.soldAt)>=from));
+    const fee=sold.reduce((t,a)=>{
+      const price=a.offer&&a.offer.end>(ms(a.soldAt)||now)?a.price*(100-a.offer.pct)/100:a.price;
+      return t+Math.min(200,Math.max(10,Math.round(price*.05)));
+    },0);
+    const sellers=new Set(A.map(a=>a.uid)).size;
+    const buyers=new Set([...O.filter(x=>x.status==="paid").map(x=>x.uid),...A.filter(a=>a.sold&&a.buyer).map(a=>a.buyer)]).size;
+    const ratio=(n,t)=>n&&U.length?"1 من كل "+Math.max(1,Math.round(U.length/n))+" "+t:"لسه مفيش "+t;
+    const h=box("🎮 الحسابات");
+    add("p",h,"معروض حاليًا: "+A.filter(a=>!a.sold).length);
+    add("p",h,"اتباع: "+sold.length);
+    add("p",h,"ربح العمولة: "+fee+" ج.م");
+    add("p",h,ratio(sellers,"عرض حساب"));
+    add("p",h,ratio(buyers,"اشترى"));
+  }catch(e){wait.textContent="التحميل منجحش ("+(e.code||e.message)+")"}
+}
+auth.onAuthStateChanged(async u=>{
+  admin=false;open.hidden=true;view.hidden=true;
+  if(!u)return;
+  beat();
+  try{admin=(await db.collection("admins").doc(u.uid).get()).exists}catch(e){}
+  open.hidden=!admin;
+});
+})();
 </script>
 </body>
 </html>
