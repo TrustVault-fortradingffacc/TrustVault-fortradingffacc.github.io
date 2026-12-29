@@ -1977,9 +1977,27 @@ ID اللاعب|Player ID
 ورقم هاتفي للتواصل هو|My phone number is
 واسم المستخدم على الموقع هو|My username is
 أتمنى أن أحظى بخدمة سريعة وآمنة|I hope for fast, safe service
-وصورة تحويل المبلغ مرفقة هنا بالأسفل|The transfer screenshot is attached below`.split("\n").map(l=>l.split("|"));
+وصورة تحويل المبلغ مرفقة هنا بالأسفل|The transfer screenshot is attached below
+العروض|Offers
+من لفل|From level
+لـ لفل|To level
+ادخل الشات|Open chat
+اكتب رسالة|Type a message
+بيكتب...|Typing...
+محادثات العملاء|Customer chats
+مفيش محادثات.|No chats.
+محتاج رد|needs a reply
+رسالة من|Message from
+عميل|Customer
+فريق|Team
+وقّف AI|Pause AI
+شغّل AI|Resume AI
+توقف الرسائل التلقائية من Robo؟|Turn off automatic messages from Robo?
+تشغّل الرسائل التلقائية تاني؟|Turn automatic messages back on?
+الشات منجحش|Chat failed`.split("\n").map(l=>l.split("|"));
 /* فقرات طويلة: بداية النص|الترجمة */
-const LONG=`اشتري حساب أحلامك|Buy your dream account or sell yours. Each account has a code to ask about.
+const LONG=`لو عطلان في حاجه|Stuck on something? Ask here and tell us exactly what you need.
+اشتري حساب أحلامك|Buy your dream account or sell yours. Each account has a code to ask about.
 TrustVault وسيط|TrustVault is an Egyptian broker for Free Fire accounts, gems and memberships. It is independent and not affiliated with or endorsed by Garena, Google or InstaPay.
 شروط اللعبة ممكن|The game's terms may forbid selling accounts, so an account could be suspended.
 بنحفظ:|We store your Google name and email, username, listings and photos, favorites, reviews, top-up orders (including player ID) and last visit time.
@@ -2153,11 +2171,4 @@ function showTip(){
   below?tip.style.top=r.bottom+8+"px":tip.style.bottom=innerHeight-r.top+8+"px";
   el("button",tip,"✕","width:auto;float:left;margin:0;padding:0 6px;border:0").onclick=hide;
   el("div",tip,"لو عطلان في حاجه إسأل هنا، وقولنا عايز ايه بالتحديد");
-  el("button",tip,"ادخل الشات ⬅️","margin:6px 0 0;padding:0;border:0;background:none;color:#999;text-decoration:underline;font-size:.8rem").onclick=()=>{hide();openChat(auth.currentUser.uid)};
-}
-const reset=()=>{clearTimeout(idle);idle=setTimeout(showTip,3000)};
-for(const ev of ["pointerdown","pointermove","scroll","keydown"])addEventListener(ev,reset,{passive:true});
-
-/* ===== الذكاء الاصطناعي ===== */
-const INFO=`أنت TrustVault Robo، مساعد موقع TrustVault. رد باختصار وبلغة العميل، بالمصري لو كتب عربي.
-TrustVault وسيط مصري لبيع وشراء حسابات Free Fire 
+  el("button",tip,"ادخل الشا
