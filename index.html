@@ -2171,4 +2171,172 @@ function showTip(){
   below?tip.style.top=r.bottom+8+"px":tip.style.bottom=innerHeight-r.top+8+"px";
   el("button",tip,"✕","width:auto;float:left;margin:0;padding:0 6px;border:0").onclick=hide;
   el("div",tip,"لو عطلان في حاجه إسأل هنا، وقولنا عايز ايه بالتحديد");
-  el("button",tip,"ادخل الشا
+  el("button",tip,"ادخل الشات ⬅️","margin:6px 0 0;padding:0;border:0;background:none;color:#999;text-decoration:underline;font-size:.8rem").onclick=()=>{hide();openChat(auth.currentUser.uid)};
+}
+const reset=()=>{clearTimeout(idle);idle=setTimeout(showTip,3000)};
+for(const ev of ["pointerdown","pointermove","scroll","keydown"])addEventListener(ev,reset,{passive:true});
+
+/* ===== الذكاء الاصطناعي ===== */
+const INFO=`أنت TrustVault Robo، مساعد موقع TrustVault. رد باختصار وبلغة العميل، بالمصري لو كتب عربي.
+TrustVault وسيط مصري لبيع وشراء حسابات Free Fire وشحن الجواهر والعضويات، وغير تابع لجارينا أو جوجل أو إنستاباي.
+الشراء: العميل يختار حساب ويحوّل للفريق، والفريق يستلم الحساب ويأمّنه ويسلمه خلال 3 أيام وإلا يرجع الفلوس.
+البيع: تسجيل بجوجل، يوزر نيم، ID الحساب، لفل 30 لـ 100، السعر، لحد 3 صور. الإعلان يظهر بعد المراجعة.
+الدفع بإنستاباي بالجنيه. العمولة 12% بحد أدنى 105 وأقصى 275 ج.م. السعر ثابت ولا تواصل مباشر مع البائع.
+ضمان 7 أيام لو الحساب اتسحب بسبب خطأ الفريق. واتساب 01556091015.
+الجواهر (ID): 110=65، 230=130، 340=195، 580=310، 920=490، 1188=580، 2000=970، 2400=1300، 3000=1400 ج.م.
+العضويات بالأكونت: شهرية 500، أسبوعية 110. بالـ ID: شهرية 610، أسبوعية 150.
+ممنوع تطلب باسورد أو كود تحقق. متألفش معلومات. لو مش عارف أو العميل عايز إنسان، قول إنك هتحوله للفريق واكتب في الآخر [HUMAN].`;
+let model=null;
+async function ai(contents){
+  if(!model){
+    const base="https://www.gstatic.com/firebasejs/12.5.0/firebase-";
+    const [A,C,G]=await Promise.all(["app","app-check","ai"].map(n=>import(base+n+".js")));
+    const app=A.initializeApp(firebase.app().options,"robo");
+    C.initializeAppCheck(app,{provider:new C.ReCaptchaEnterpriseProvider(SITE_KEY),isTokenAutoRefreshEnabled:true});
+    model=G.getGenerativeModel(G.getAI(app,{backend:new G.GoogleAIBackend()}),{model:MODEL,systemInstruction:INFO});
+  }
+  return (await model.generateContent({contents})).response.text();
+}
+
+/* ===== الشات ===== */
+let admin=false,screen_=null,stops=[],global=[],chats=[];
+const ref=id=>db.collection("chats").doc(id);
+const post=(id,by,text)=>ref(id).collection("msgs").add({by,text,at:Date.now()});
+function close(){stops.forEach(f=>f());stops=[];screen_&&screen_.remove();screen_=null}
+function frame(back){
+  close();hide();
+  screen_=el("div",document.body,"","position:fixed;inset:0;z-index:30;background:#000;display:flex;flex-direction:column;max-width:520px;margin:auto");
+  const head=el("div",screen_,"","display:flex;align-items:center;gap:8px;padding:10px;border-bottom:1px solid var(--line)");
+  el("button",head,"→","width:auto;margin:0;padding:6px 12px").onclick=back||close;
+  return head;
+}
+function openChat(id){
+  const asAdmin=admin&&id!==auth.currentUser.uid;
+  const head=frame(asAdmin?list:close);
+  if(!asAdmin)el("div",head,"","background:var(--gold);border-radius:50%;padding:2px;line-height:0").innerHTML=robot;
+  const who=el("div",head,"","flex:1;line-height:1.3"),name=el("b",who),sub=el("div",who,"","font-size:.75rem;color:var(--mute)");
+  const tool=el("button",head,asAdmin?"":"⚙️","width:auto;margin:0;padding:6px 10px");
+  const body=el("div",screen_,"","flex:1;overflow-y:auto;padding:10px;display:flex;flex-direction:column;gap:8px");
+  const typing=el("p",screen_,"بيكتب...","padding:0 12px");typing.hidden=true;
+  const foot=el("div",screen_,"","display:flex;gap:8px;padding:8px");
+  const input=el("input",foot,"","margin:0;flex:1;min-width:0");input.placeholder="اكتب رسالة 😊";input.maxLength=500;
+  const send=el("button",foot,"➤","width:56px;margin:0");
+  let chat={},msgs=[],userSeen=0;
+  const paintHead=()=>{
+    if(asAdmin){name.textContent="@"+(chat.name||"عميل");sub.textContent=status(userSeen);tool.textContent=chat.aiOff?"▶️ شغّل AI":"⏸️ وقّف AI"}
+    else{name.textContent=chat.aiOff?TEAM:BOT;sub.textContent=chat.aiOff?status(chat.adminSeen):"online"}
+  };
+  tool.onclick=()=>{
+    if(asAdmin)return ref(id).set({aiOff:!chat.aiOff,need:false},{merge:true});
+    const on=chat.auto!==false;
+    if(confirm(on?"توقف الرسائل التلقائية من Robo؟":"تشغّل الرسائل التلقائية تاني؟"))ref(id).set({auto:!on},{merge:true});
+  };
+  stops.push(ref(id).onSnapshot(d=>{
+    chat=d.data()||{};paintHead();
+    if(!asAdmin&&chat.unread)ref(id).set({unread:false},{merge:true});
+  }));
+  stops.push(ref(id).collection("msgs").orderBy("at").limitToLast(100).onSnapshot(q=>{
+    msgs=q.docs.map(d=>d.data());body.textContent="";
+    msgs.forEach(m=>{
+      const mine=asAdmin?m.by!=="user":m.by==="user";
+      const b=el("div",body,"","max-width:80%;padding:8px 12px;border-radius:14px;white-space:pre-wrap;overflow-wrap:anywhere;align-self:"+(mine?"flex-start;background:#3d3008":"flex-end;background:#1c1c1c"));
+      if(m.by==="admin"&&!asAdmin)el("b",b,TEAM,"display:block;color:var(--gold);font-size:.75rem");
+      el("div",b,m.text);
+      el("div",b,time(m.at),"font-size:.65rem;color:var(--mute)");
+    });
+    body.scrollTop=body.scrollHeight;
+  },e=>$("msg").textContent="الشات منجحش ("+e.code+")"));
+  if(asAdmin){
+    const beat=()=>{ref(id).set({adminSeen:Date.now()},{merge:true});db.collection("users").doc(id).get().then(d=>{userSeen=d.data()?.last?.toMillis()||0;paintHead()})};
+    beat();const t=setInterval(beat,60000);stops.push(()=>clearInterval(t));
+  }
+  async function submit(){
+    const text=input.value.trim();
+    if(!text)return;
+    input.value="";
+    try{
+      if(asAdmin){
+        await post(id,"admin",text);
+        return await ref(id).set({aiOff:true,need:false,unread:true,at:Date.now()},{merge:true});
+      }
+      const today=new Date().toDateString(),count=chat.day===today?chat.count||0:0;
+      await post(id,"user",text);
+      await ref(id).set({name:window.uname||"عميل",at:Date.now(),day:today,count:count+1,...(chat.aiOff?{need:true}:{})},{merge:true});
+      if(chat.aiOff)return;
+      if(count>=LIMIT)throw new Error("limit");
+      typing.hidden=false;send.disabled=true;
+      const history=msgs.slice(-10).map(m=>({role:m.by==="user"?"user":"model",parts:[{text:m.text}]}));
+      if(history.at(-1)?.parts[0].text!==text)history.push({role:"user",parts:[{text}]});
+      while(history[0].role!=="user")history.shift();
+      const answer=await ai(history);
+      if((await ref(id).get()).data()?.aiOff)return;
+      await post(id,"ai",answer.replace("[HUMAN]","").trim());
+      if(answer.includes("[HUMAN]"))await ref(id).set({need:true},{merge:true});
+    }catch(e){
+      console.log(e);
+      if(!asAdmin){await post(id,"ai",L("Robo مشغول دلوقتي، الفريق هيرد عليك 🙏","Robo is busy right now, our team will reply 🙏"));await ref(id).set({need:true},{merge:true})}
+    }finally{typing.hidden=true;send.disabled=false}
+  }
+  send.onclick=submit;
+  input.onkeydown=e=>{if(e.key==="Enter"&&!send.disabled)submit()};
+}
+function list(){
+  el("h2",frame(),"محادثات العملاء","margin:0");
+  const body=el("div",screen_,"","overflow-y:auto;padding:10px");
+  stops.push(db.collection("chats").orderBy("at","desc").limit(50).onSnapshot(q=>{
+    body.textContent="";
+    if(q.empty)el("p",body,"مفيش محادثات.");
+    q.docs.forEach(d=>{const c=d.data();el("button",body,(c.need?"🔴 ":"")+"@"+(c.name||"عميل")+" | "+time(c.at||0),"").onclick=()=>openChat(d.id)});
+  }));
+}
+
+/* ===== الإعدادات والخصوصية ===== */
+const panel=$("panel");
+new MutationObserver(()=>{
+  const out=[...panel.querySelectorAll("button")].find(b=>b.textContent.startsWith("🚪"));
+  if(admin&&out&&out.dataset.done&&!panel.querySelector("[data-chats]")){
+    const b=el("button",panel,"💬 محادثات العملاء");b.dataset.chats=1;
+    b.onclick=()=>{panel.hidden=$("shade").hidden=true;list()};out.before(b);
+  }
+  const s=[...panel.querySelectorAll("summary")].find(x=>x.textContent==="سياسة الخصوصية");
+  if(s&&!s.parentElement.querySelector("[data-ai]"))el("p",s.parentElement,L("محادثات الشات بيقراها فريق الموقع وبتتبعت لخدمة Gemini من جوجل، وممكن جوجل تستخدمها لتحسين خدماتها. متبعتش باسورد أو كود تحقق.","Chats are read by our team and sent to Google's Gemini, which may use them to improve its services. Never send passwords or codes.")).dataset.ai=1;
+}).observe(panel,{childList:true,subtree:true});
+
+/* ===== الإشعارات ===== */
+const bell=[...document.body.children].find(e=>e.tagName==="BUTTON"&&e.textContent.startsWith("🔔")),box=bell.nextElementSibling;
+const dot=el("span",bell,"","position:absolute;bottom:-4px;left:-4px;width:12px;height:12px;border-radius:6px;background:#35c8ff");
+dot.hidden=true;
+function notify(){
+  dot.hidden=!global.length&&!chats.length;
+  box.querySelectorAll("[data-robo]").forEach(b=>b.remove());
+  [...global,...chats].forEach(n=>{
+    const b=el("button",box,n.text,"font-weight:900");b.dataset.robo=1;
+    b.onclick=()=>{box.hidden=true;openChat(n.id)};box.prepend(b);
+  });
+}
+new MutationObserver(()=>{if((global.length||chats.length)&&!box.querySelector("[data-robo]"))notify()}).observe(box,{childList:true});
+
+/* ===== الدخول والمتابعة بعد 3 أيام ===== */
+let subs=[],beatTimer;
+auth.onAuthStateChanged(async u=>{
+  subs.forEach(f=>f());subs=[];clearInterval(beatTimer);close();hide();
+  admin=false;global=[];chats=[];fab.hidden=!u;notify();
+  if(!u)return;
+  reset();
+  try{admin=(await db.collection("admins").doc(u.uid).get()).exists}catch(e){}
+  try{
+    const d=(await ref(u.uid).get()).data()||{};
+    if(d.seen&&Date.now()-d.seen>3*DAY&&d.auto!==false){
+      await post(u.uid,"ai",L("وحشتنا يا "+(window.uname||"صاحبي")+"! 🤖💛\nبقالك كام يوم مش بتزورنا. قولنا تجربتك معانا كانت إزاي علشان نحسّن الخدمة؟ ولو قابلتك أي مشكلة، احكيلي وأنا معاك 🙌","We miss you "+(window.uname||"friend")+"! 🤖💛\nYou haven't visited in a few days. How was your experience with us, so we can improve? If you had any problem, tell me and I'm here 🙌"));
+      await ref(u.uid).set({unread:true,at:Date.now()},{merge:true});
+    }
+    const beat=()=>{if(!document.hidden)ref(u.uid).set({seen:Date.now()},{merge:true}).catch(()=>{})};
+    beat();beatTimer=setInterval(beat,120000);
+  }catch(e){console.log(e)}
+  subs.push(ref(u.uid).onSnapshot(d=>{global=d.data()?.unread?[{id:u.uid,text:"🤖 رسالة من "+BOT}]:[];notify()},()=>{}));
+  if(admin)subs.push(db.collection("chats").where("need","==",true).onSnapshot(q=>{chats=q.docs.map(d=>({id:d.id,text:"💬 @"+(d.data().name||"عميل")+" محتاج رد"}));notify()},()=>{}));
+});
+})();
+</script>
+</body>
+</html>
