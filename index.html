@@ -2338,5 +2338,80 @@ auth.onAuthStateChanged(async u=>{
 });
 })();
 </script>
+<script>
+(()=>{
+const L=(a,e)=>document.documentElement.lang==="en"?e:a;
+const make=(tag,parent,text,css)=>{const e=document.createElement(tag);e.textContent=text||"";e.style.cssText=css||"";if(tag==="button")e.type="button";parent.append(e);return e};
+
+/* الأزرار اللي فوق تفضل ثابتة مع التمرير */
+$("top").style.cssText+=";position:fixed;z-index:4";
+const bell=[...document.body.children].find(e=>e.tagName==="BUTTON"&&e.textContent.startsWith("🔔"));
+bell.style.position="fixed";
+
+/* دائرة ركن الأيقونة: لما تتحط فيها الرسالة متظهرش */
+const fab=[...document.body.children].find(e=>e.tagName==="BUTTON"&&(e.getAttribute("aria-label")||"").includes("Robo"));
+const dock=make("div",document.body,"","position:fixed;top:6px;right:70px;width:60px;height:60px;border-radius:50%;border:2px dashed #ffc53d;z-index:3;pointer-events:none");
+const sync=()=>dock.hidden=fab.hidden;
+new MutationObserver(sync).observe(fab,{attributes:true,attributeFilter:["hidden"]});sync();
+const docked=()=>Math.hypot(fab.offsetLeft-dock.offsetLeft,fab.offsetTop-dock.offsetTop)<45;
+const snap=()=>{
+  if(fab.hidden||!docked())return;
+  fab.style.left=dock.offsetLeft+"px";fab.style.top=dock.offsetTop+"px";
+  try{localStorage.setItem("fab",JSON.stringify([dock.offsetLeft,dock.offsetTop]))}catch(e){}
+};
+fab.addEventListener("pointerup",snap);
+/* شيل رسالة المساعدة لو الأيقونة في الدائرة */
+new MutationObserver(list=>list.forEach(m=>m.addedNodes.forEach(n=>{
+  if(n.nodeType===1&&n.textContent.includes("لو عطلان في حاجه")&&docked())n.hidden=true;
+}))).observe(document.body,{childList:true});
+
+/* نافذة الأخطاء */
+let box=null;
+function popup(text,target){
+  if(box)return;
+  box=make("div",document.body,"","position:fixed;inset:0;z-index:40;background:#000c;display:flex;align-items:center;justify-content:center;padding:20px");
+  const card=make("div",box,"","width:100%;max-width:380px;background:var(--card);border:2px solid #e53935;border-radius:16px;padding:14px");
+  make("b",card,L("*حدث خطأ*","*An error occurred*"),"display:block;text-align:right;color:#ff8a80");
+  make("p",card,text,"margin:14px 0;text-align:center;color:var(--ink)").dataset.pop=1;
+  const row=make("div",card,"","display:flex;gap:8px");
+  const done=()=>{box.remove();box=null};
+  make("button",row,L("رجوع","Back"),"margin:0").onclick=done;
+  make("button",row,L("تصحيح الخطأ","Fix it"),"margin:0;background:var(--gold);color:#000").onclick=()=>{
+    done();
+    const t=target&&target();
+    if(!t)return;
+    t.scrollIntoView({block:"center",behavior:"smooth"});t.focus();
+    t.style.outline="3px solid #e53935";setTimeout(()=>t.style.outline="",2500);
+  };
+}
+const ERR=/^(اكتب |سجل دخول|لازم |اليوزر |علّم الخطوة)|منجحش($|\.| \()|متحفظتش|متبعتش|^صورة غير مدعومة/;
+function fix(p,text){
+  if(text.includes("دخول"))return ()=>{go("auth");return $("google")};
+  if(text.includes("ID اللاعب"))return ()=>$("gemId");
+  return ()=>p.parentElement.querySelector("input:not([type=file]),textarea")||p.parentElement.querySelector("input");
+}
+function check(node){
+  const p=node.nodeType===3?node.parentElement:node;
+  if(!p||p.tagName!=="P"||p.dataset.pop||p.closest("[hidden]"))return;
+  const text=p.textContent.trim();
+  if(!ERR.test(text))return;
+  popup(text,fix(p,text));
+  if(p.id==="msg")p.textContent="";
+}
+new MutationObserver(list=>list.forEach(m=>{
+  if(m.type==="attributes"){if(!m.target.hidden)check(m.target);return}
+  check(m.target);
+  m.addedNodes.forEach(check);
+})).observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:["hidden"]});
+
+/* خانة ناقصة أو غلط في أي فورم */
+document.addEventListener("invalid",e=>{
+  e.preventDefault();
+  const f=e.target;
+  const name=f.type==="file"?L("صور الحساب","account photos"):f.placeholder||L("الخانة المطلوبة","the required field");
+  popup(L("املأ الخانة دي صح: ","Please fill in correctly: ")+name,()=>f);
+},true);
+})();
+</script>
 </body>
 </html>
