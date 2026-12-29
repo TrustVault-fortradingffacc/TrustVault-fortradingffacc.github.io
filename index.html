@@ -1706,8 +1706,8 @@ window.accountForm=async box=>{
 auth.onAuthStateChanged(u=>{if(!u){key="";window.uname=""}});
 })();
 </script>
-</body>
-</html>
+
+
 <script>
 (()=>{
 const mk=(tag,parent,text,css)=>{const e=document.createElement(tag);e.textContent=text||"";if(css)e.style.cssText=css;if(tag==="button")e.type="button";parent.append(e);return e};
@@ -1808,7 +1808,6 @@ const PAIRS=`تراست فولت|TrustVault
 معلومات|Info
 المستخدمين|Users
 الأكثر مبيعاً|Best Seller
-المعرّف|ID
 فري فاير|Free Fire
 جارينا|Garena
 جوجل|Google
@@ -2011,7 +2010,7 @@ const brand=s=>s.replace(/Trust ?Vault/g,"تراست فولت");
 function tr(s){
   const t=String(s).trim();
   if(!t||t.startsWith("@")||t.includes("@instapay"))return s;
-  if(!isEn())return toAr(brand(String(s)).replace(/ID (اللاعب|الحساب)/g,"معرّف $1").replace(/بالـ ID/g,"بالمعرّف")).replace(/\s*\([a-z]+[\/-][a-z\/-]+\)/g,"");
+  if(!isEn())return toAr(brand(String(s))).replace(/\s*\([a-z]+[\/-][a-z\/-]+\)/g,"");
   const long=LONG.find(p=>t.startsWith(p[0]));
   if(long)return long[1];
   const out=toEn(String(s)).replace(/،/g,",").replace(/؟/g,"?");
@@ -2083,3 +2082,82 @@ paint();
 })();
 
     </script>
+<script>
+(()=>{
+/* حط هنا مفتاح reCAPTCHA Enterprise بتاع App Check */
+const SITE_KEY="PUT_RECAPTCHA_KEY_HERE";
+const MODEL="gemini-3.5-flash-lite",LIMIT=30,DAY=864e5;
+const BOT="Trust\u200BVault Robo",TEAM="فريق Trust\u200BVault";
+const L=(a,e)=>document.documentElement.lang==="en"?e:a;
+const el=(tag,parent,text,css)=>{const e=document.createElement(tag);e.textContent=text||"";if(css)e.style.cssText=css;if(tag==="button")e.type="button";parent.append(e);return e};
+const time=ms=>new Date(ms).toLocaleString("ar-EG",{dateStyle:"short",timeStyle:"short"});
+const status=ms=>ms&&Date.now()-ms<3e5?"online":ms?"offline from "+time(ms):"offline";
+
+/* ===== الفلتر ===== */
+const row=$("q").parentElement,toggle=row.children[1],bar=$("list").previousElementSibling,chips=bar.children[0],levels=bar.children[1];
+row.style.position="relative";row.append(bar);
+bar.style.cssText="position:absolute;top:calc(100% + 6px);left:0;right:0;margin:auto;max-width:360px;z-index:5;background:var(--card);border:1px solid var(--gold);border-radius:16px;padding:10px;box-shadow:0 10px 30px #000";
+chips.style.cssText="display:grid;grid-template-columns:1fr 1fr;gap:8px";
+[...chips.children].forEach(b=>{b.style.width="100%";b.style.margin="0"});
+let offers=false;
+const hot=el("button",chips,"العروض 🔥","margin:0;padding:8px;font-size:.9rem");
+hot.onclick=()=>{offers=!offers;hot.style.background=offers?"var(--gold)":"";hot.style.color=offers?"#000":"";show()};
+levels.style.gap="8px";levels.style.marginTop="8px";
+[...levels.querySelectorAll("input")].forEach((input,i)=>{
+  input.style.display="none";
+  const s=el("select",levels,"","flex:1;min-width:0;padding:10px;border-radius:12px;background:var(--card);color:var(--ink);border:1px solid var(--line);font:inherit");
+  el("option",s,i?"لـ لفل":"من لفل").value="";
+  for(let n=30;n<=100;n++)el("option",s,String(n)).value=n;
+  s.onchange=()=>{input.value=s.value;show()};
+});
+const clear=row.firstElementChild;
+clear.addEventListener("click",()=>{offers=false;hot.style.background=hot.style.color="";levels.querySelectorAll("select").forEach(s=>s.value="")},true);
+const baseShow=show;
+show=function(){
+  baseShow();
+  toggle.style.display="flex";
+  if(offers)$("list").querySelectorAll("article").forEach(c=>{
+    const a=accounts.find(x=>c.textContent.includes("#"+x.code));
+    if(!a||a.sold||!a.offer||a.offer.end<Date.now())c.hidden=true;
+  });
+};
+
+/* ===== الأيقونة ===== */
+const robot='<svg width="40" height="40" viewBox="0 0 40 40"><path d="M20 10V4" stroke="#000" stroke-width="3"/><circle cx="20" cy="4" r="3" fill="#000"/><rect x="6" y="10" width="28" height="24" rx="8" fill="#000"/><circle cx="14" cy="21" r="4" fill="#35c8ff"/><circle cx="26" cy="21" r="4" fill="#35c8ff"/><path d="M14 28h12" stroke="#ffc53d" stroke-width="3"/></svg>';
+const fab=el("button",document.body,"","position:fixed;width:60px;height:60px;margin:0;padding:8px;border-radius:50%;background:var(--gold);z-index:7;touch-action:none");
+fab.innerHTML=robot;fab.hidden=true;fab.setAttribute("aria-label",BOT);
+function place(x,y){
+  fab.style.left=Math.max(6,Math.min(innerWidth-66,x))+"px";
+  fab.style.top=Math.max(6,Math.min(innerHeight-150,y))+"px";
+}
+let pos=[12,innerHeight-170];try{pos=JSON.parse(localStorage.getItem("fab"))||pos}catch(e){}
+place(...pos);
+let drag=null,moved=false;
+fab.onpointerdown=e=>{drag=[e.clientX,e.clientY];moved=false;fab.setPointerCapture(e.pointerId)};
+fab.onpointermove=e=>{
+  if(!drag||Math.hypot(e.clientX-drag[0],e.clientY-drag[1])<8&&!moved)return;
+  moved=true;hide();place(e.clientX-30,e.clientY-30);
+};
+fab.onpointerup=()=>{drag=null;if(moved){try{localStorage.setItem("fab",JSON.stringify([fab.offsetLeft,fab.offsetTop]))}catch(e){}}};
+fab.onclick=()=>{if(!moved)openChat(auth.currentUser.uid)};
+
+/* ===== رسالة بعد 3 ثواني ===== */
+let tip=null,shown=false,idle;
+const hide=()=>{tip&&tip.remove();tip=null};
+function showTip(){
+  if(shown||fab.hidden||screen_)return;
+  shown=true;
+  const r=fab.getBoundingClientRect(),below=r.top<200;
+  tip=el("div",document.body,"","position:fixed;width:230px;padding:12px;background:var(--card);border:1px solid var(--gold);border-radius:16px;z-index:7;font-size:.9rem");
+  tip.style.left=Math.max(8,Math.min(innerWidth-238,r.left-85))+"px";
+  below?tip.style.top=r.bottom+8+"px":tip.style.bottom=innerHeight-r.top+8+"px";
+  el("button",tip,"✕","width:auto;float:left;margin:0;padding:0 6px;border:0").onclick=hide;
+  el("div",tip,"لو عطلان في حاجه إسأل هنا، وقولنا عايز ايه بالتحديد");
+  el("button",tip,"ادخل الشات ⬅️","margin:6px 0 0;padding:0;border:0;background:none;color:#999;text-decoration:underline;font-size:.8rem").onclick=()=>{hide();openChat(auth.currentUser.uid)};
+}
+const reset=()=>{clearTimeout(idle);idle=setTimeout(showTip,3000)};
+for(const ev of ["pointerdown","pointermove","scroll","keydown"])addEventListener(ev,reset,{passive:true});
+
+/* ===== الذكاء الاصطناعي ===== */
+const INFO=`أنت TrustVault Robo، مساعد موقع TrustVault. رد باختصار وبلغة العميل، بالمصري لو كتب عربي.
+TrustVault وسيط مصري لبيع وشراء حسابات Free Fire 
